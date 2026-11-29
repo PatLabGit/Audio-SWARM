@@ -4,7 +4,7 @@ Here’s a look at what I’m building next for Audio-SWARM! Plans shift as thin
 
 ## On Deck
 
-Features planned for upcoming releases ([×] = done for the next release).
+Features planned for upcoming releases ( [×] = done for the next release ).
 
 - [×] **Front end:** CLI or other front end possible.
 - [×] **True full GUI separation:** Because all this project started with a tiny python script that grows way out of proportion with a quick "GUI", I did a refactor twice, not happy, but this time should be the right one, the GUI is fully separated.
@@ -14,7 +14,7 @@ Features planned for upcoming releases ([×] = done for the next release).
     - macOS: `.dmg`
     
 - [ ] **Sinusoidal Waveform:** Introduce sinusoidal waveform styles in both Sound Wave Maker and Circular Waveform.
-- [ ] **Vector Export:** Add SVG and PDF export support for scalable, high-quality waveform artwork and professional printing.
+- [×] **Vector Export:** Add SVG and PDF export support for scalable, high-quality waveform artwork and professional printing.
 
 ## In the pipeline
 
