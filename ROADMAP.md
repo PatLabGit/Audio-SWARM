@@ -7,7 +7,7 @@ Here’s a look at what I’m building next for Audio-SWARM! Plans shift as thin
 Features planned for upcoming releases ( [×] = done for the next release ).
 
 - [×] **Front end:** CLI or other front end possible.
-- [×] **True full GUI separation:** Because all this project started with a tiny python script that grows way out of proportion with a quick "GUI", I did a refactor twice, not happy, but this time should be the right one, the GUI is fully separated.
+- [×] **True full GUI separation:** This whole project started as a tiny Python script that quickly grew out of hand. I then added a simple GUI because the terminal output was becoming too verbose. I’ve refactored it twice and wasn’t happy with the results, but I think this version is the right one: the GUI is now fully separated.
 - [ ] **Standalone Binaries:** Provide downloadable packages for each operating system:
     - Linux: `.AppImage` and/or `.deb`
     - Windows: `.exe`
