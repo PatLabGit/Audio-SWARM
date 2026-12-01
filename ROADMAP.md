@@ -1,6 +1,6 @@
 # Audio-SWARM — Development Roadmap
 
-Here’s a look at what I’m building next for Audio-SWARM! Plans shift as things evolve, so treat this as a living list rather than set-in-stone promises.
+Here’s a look at what I’m building next for Audio-SWARM! Plans shift as things evolve, so treat this as a living list rather than set-in-stone promises. 
 
 ## On Deck
 
