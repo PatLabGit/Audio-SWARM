@@ -553,5 +553,6 @@ FFmpeg must be accessible through the system PATH.
 4. No CLI progress callback or cancellation support.
 5. Things I forgot..
 
-**One particularly important distinction:** The GUI and CLI share the rendering engine, but they do not expose identical controls. Developers adapting the project should not assume that every desktop option has a corresponding command-line argument. 
-But slowly but surely, the bird builds its nest. 😄
+**One particularly important distinction:** The GUI and CLI share the rendering engine, but they do not expose identical controls. Developers adapting the project should not assume that every desktop option has a corresponding command-line argument.
+
+Slowly but surely, the bird builds its nest. 😄
