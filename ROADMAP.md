@@ -12,6 +12,8 @@ The CLI includes built-in terminal `--help` and can be extended with additional 
 - [×] **Vector Export:** Add SVG and PDF export support for scalable, high-quality waveform artwork and professional printing.
 - [×] **WebP Export:** Why not, it's JPG alike with transparency and a good size/ratio.
 - [×] **Backdrop Image:** There’s a new “Pick Backdrop Image” button below “Pick Backdrop Solid Color”, plus “Remove Backdrop Image”. It works with every format, in both waveform and circular modes. The picture is scaled to fill the canvas and cropped from the center, so it never stretches.
+- [×] **Tile / Pattern:** Options to use the imported background image as a repeating pattern, with adjustable settings.
+- [×] Output Format: Moved to the left panel to make important export options more accessible and visible to users.
 
 Embedded cover art: Audio files can only embed PNG or JPG covers safely. With WebP, SVG or PDF selected, the app writes your chosen file as the standalone image and embeds a temporary PNG copy.
 
