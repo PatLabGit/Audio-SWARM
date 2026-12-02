@@ -549,11 +549,9 @@ FFmpeg must be accessible through the system PATH.
 
 1. No custom output-directory argument.
 2. No CLI options for artwork resizing or JPEG quality.
-3. No separate artwork source-folder argument.
-4. No CLI options for video processing.
-5. No CLI options for the advanced spectrum analysis settings.
-6. No CLI progress callback or cancellation interface.
-7. No automatic image-only enforcement for SVG, PDF and WebP in the current argument-to-settings conversion.
+3. No CLI options for video processing.
+4. No CLI progress callback or cancellation support.
+5. Other missing features or options I may have overlooked.
 
 **One particularly important distinction:** The GUI and CLI share the rendering engine, but they do not expose identical controls. Developers adapting the project should not assume that every desktop option has a corresponding command-line argument. 
 But little by little, the bird builds its nest.
