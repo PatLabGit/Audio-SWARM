@@ -8,13 +8,18 @@ Features planned for upcoming releases ( [×] = done for the next release ).
 
 - [×] **Front end:** CLI or other front end possible.
 - [×] **True full GUI separation:** This whole project started as a tiny Python script that quickly grew out of hand. I then added a simple GUI because the terminal output was becoming too verbose. I’ve refactored it twice and wasn’t happy with the results, but I think this version is the right one: the GUI is now fully separated.
+- [×] **Vector Export:** Add SVG and PDF export support for scalable, high-quality waveform artwork and professional printing.
+- [×] **WebP Export:** Why not, it's JPG alike with transparency and a good size/ratio.
+- [×] **Backdrop Image:** There’s a new “Pick Backdrop Image” button below “Pick Backdrop Solid Color”, plus “Remove Backdrop Image”. It works with every format, in both waveform and circular modes. The picture is scaled to fill the canvas and cropped from the center, so it never stretches.
+
+Embedded cover art: Audio files can only embed PNG or JPG covers safely. With WebP, SVG or PDF selected, the app writes your chosen file as the standalone image and embeds a temporary PNG copy.
+
 - [ ] **Standalone Binaries:** Provide downloadable packages for each operating system:
     - Linux: `.AppImage` and/or `.deb`
     - Windows: `.exe`
     - macOS: `.dmg`
     
 - [ ] **Sinusoidal Waveform:** Introduce sinusoidal waveform styles in both Sound Wave Maker and Circular Waveform.
-- [×] **Vector Export:** Add SVG and PDF export support for scalable, high-quality waveform artwork and professional printing.
 
 ## In the pipeline
 
@@ -56,7 +61,7 @@ Ideas and features being evaluated. These are not confirmed commitments.
 
 ### Visualization & Artwork Customization
 - [ ] **Interactive Audio Preview:** Allow users to move the playback position (playhead) to explore different sections of a track and preview how the waveform visualization changes.
-- [ ] **Background Image Support:** Allow users to import an image as a background for their waveform artwork, with options for positioning, scaling and fitting.
+- [ ×] **Background Image Support:** Allow users to import an image as a background for their waveform artwork, with options for positioning, scaling and fitting.
 - [ ] **Additional Waveform Styles:** Expand the selection of available waveform shapes and visualization styles.
 
 ### Audio Visualization
