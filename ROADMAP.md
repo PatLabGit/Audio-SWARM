@@ -2,11 +2,12 @@
 
 Here’s a look at what I’m building next for Audio-SWARM! Plans shift as things evolve, so treat this as a living list rather than set-in-stone promises. 
 
-## On Deck
+## On Deck for Alpha 7
 
 Features planned for upcoming releases ( [×] = done for the next release ).
 
-- [×] **Front end:** CLI or other front end possible.
+- [×] **CLI & Front ends:** Audio-SWARM supports a graphical interface and a command-line interface (CLI), both using the same processing core. 
+The CLI includes built-in terminal `--help` and can be extended with additional commands. See **[CLI-front-end.md](CLI-front-end.md)** for details.
 - [×] **True full GUI separation:** This whole project started as a tiny Python script that quickly grew out of hand. I then added a simple GUI because the terminal output was becoming too verbose. I’ve refactored it twice and wasn’t happy with the results, but I think this version is the right one: the GUI is now fully separated.
 - [×] **Vector Export:** Add SVG and PDF export support for scalable, high-quality waveform artwork and professional printing.
 - [×] **WebP Export:** Why not, it's JPG alike with transparency and a good size/ratio.

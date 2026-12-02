@@ -20,11 +20,12 @@ Thumbs.db
 # Logs
 *.log
 
-# Backup
+# Backup files
 *.bak
 
-# personal notes
+# personal notes & tests
 notes/
+tests/
 
 # personal settings
 settings.json
