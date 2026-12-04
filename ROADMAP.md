@@ -31,12 +31,15 @@ The CLI includes built-in terminal `--help` and can be extended with additional 
 
 Embedded cover art: Audio files can only embed PNG or JPG covers safely. With WebP, SVG or PDF selected, the app writes your chosen file as the standalone image and embeds a temporary PNG copy.
 
+## In the pipeline Alpha 7+
+
 - [ ] **Standalone Binaries:** Provide downloadable packages for each operating system:
     - Linux: `.AppImage` and/or `.deb`
     - Windows: `.exe`
     - macOS: `.dmg`
+    
+- [ ] **Complete User Interface Rebuild:** My son told me, "Papa, it looks old." So I showed him a few ideas, and he said, "Yes, one like that!" Well, I guess I know who's in charge now! 😜
 
-## In the pipeline
 
 - [ ] **Pre-Made Disc Labels:** Add ready-to-use label templates for MiniDisc, CD, Mini CD, DVD, Blu-ray, vinyl records in various sizes and speeds, Flexi Discs, Shellac Records and Acetate Discs.
 
