@@ -2,7 +2,7 @@
 
 Here’s a look at what I’m building next for Audio-SWARM! Plans shift as things evolve, so treat this as a living list rather than set-in-stone promises. 
 
-## On Deck for Alpha 7
+## On Deck for Alpha 0.7 (finishing testing)
 
 Features planned for upcoming releases ( [×] = done for the next release ).
 
