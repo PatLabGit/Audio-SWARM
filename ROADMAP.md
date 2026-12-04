@@ -6,14 +6,28 @@ Here’s a look at what I’m building next for Audio-SWARM! Plans shift as thin
 
 Features planned for upcoming releases ( [×] = done for the next release ).
 
-- [×] **CLI & Front ends:** Audio-SWARM supports a graphical interface and a command-line interface (CLI), both using the same processing core. 
+- [×] **CLI & Front Ends:** Audio-SWARM supports both a graphical user interface (GUI) and a command-line interface (CLI), sharing the same processing core.  
 The CLI includes built-in terminal `--help` and can be extended with additional commands. See **[CLI-front-end.md](CLI-front-end.md)** for details.
-- [×] **True full GUI separation:** This whole project started as a tiny Python script that quickly grew out of hand. I then added a simple GUI because the terminal output was becoming too verbose. I’ve refactored it twice and wasn’t happy with the results, but I think this version is the right one: the GUI is now fully separated.
-- [×] **Vector Export:** Add SVG and PDF export support for scalable, high-quality waveform artwork and professional printing.
-- [×] **WebP Export:** Why not, it's JPG alike with transparency and a good size/ratio.
-- [×] **Backdrop Image:** There’s a new “Pick Backdrop Image” button below “Pick Backdrop Solid Color”, plus “Remove Backdrop Image”. It works with every format, in both waveform and circular modes. The picture is scaled to fill the canvas and cropped from the center, so it never stretches.
-- [×] **Tile / Pattern:** Options to use the imported background image as a repeating pattern, with adjustable settings.
-- [×] Output Format: Moved to the left panel to make important export options more accessible and visible to users.
+
+- [×] **Full GUI Separation:** This whole project started as a tiny Python script that quickly grew out of hand. I then added a simple GUI because the terminal output was becoming a bit too verbose. I've refactored it twice, but wasn't entirely happy with the results. I think I've finally got it right: the GUI is now fully separated.
+
+- [×] **Vector Export:** Added SVG and PDF export support for scalable, high-quality waveform artwork and professional printing.
+
+- [×] **WebP Export:** Why not? It's much like JPEG, but with transparency support and a better compression-to-quality ratio.
+
+- [×] **Backdrop Image:** There's a new "Pick Backdrop Image" button below "Pick Backdrop Solid Color", along with a "Remove Backdrop Image" button. It works with all supported formats, in both waveform and circular modes. The image is scaled to fill the canvas and cropped from the center, so it never gets stretched.
+
+- [×] **Tile / Pattern:** Added options to use the imported background image as a repeating pattern, with adjustable settings.
+
+- [×] **Output Format:** Moved to the left panel to make important export options more accessible and easier for users to find.
+
+- [×] **Drag 'n' Drop Image:** Added the ability to drag and drop an image directly into the Output Format tab, for those who prefer not to use the "Pick Backdrop Image" button.
+
+- [×] **Dialogs:** Fixed a few issues with the default dialog windows. They now remember their size and position.
+
+- [ ×] **Sinusoidal Waveform:** Introduce sinusoidal waveform styles in both Sound Wave Maker and Circular Waveform. I think I went a bit ballistic with these two new features (Linear and Circular).
+
+- [×] **Bugs:** Fixed quite a few bugs. I'm sure I introduced a few new ones along the way, though. Maybe they could become features! 😄
 
 Embedded cover art: Audio files can only embed PNG or JPG covers safely. With WebP, SVG or PDF selected, the app writes your chosen file as the standalone image and embeds a temporary PNG copy.
 
@@ -21,8 +35,6 @@ Embedded cover art: Audio files can only embed PNG or JPG covers safely. With We
     - Linux: `.AppImage` and/or `.deb`
     - Windows: `.exe`
     - macOS: `.dmg`
-    
-- [ ] **Sinusoidal Waveform:** Introduce sinusoidal waveform styles in both Sound Wave Maker and Circular Waveform.
 
 ## In the pipeline
 
