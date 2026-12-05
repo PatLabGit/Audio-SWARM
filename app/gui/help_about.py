@@ -101,6 +101,12 @@ class HelpAboutMixin:
         text_widget.tag_configure("bold", font=(SANS_FONT, 12, "bold"), foreground=palette["text"])
         text_widget.tag_configure("italic", font=(SANS_FONT, 12, "italic"))
         text_widget.tag_configure("inline_code", font=(MONO_FONT, 10), foreground=palette["code_text"], background=palette["code"])
+        text_widget.tag_configure(
+            "code_block", font=(MONO_FONT, 10),
+            foreground=palette["code_text"], background=palette["code"],
+            lmargin1=12, lmargin2=12, rmargin=12,
+            spacing1=3, spacing3=3,
+        )
         text_widget.tag_configure("keyboard_key", font=(SANS_FONT, 12, "bold"), foreground=palette["text"], background=palette["selected"], borderwidth=1, relief="raised")
         text_widget.tag_configure("bullet", foreground=palette["accent"])
         text_widget.tag_configure("hr", foreground=palette["muted"])
@@ -109,6 +115,7 @@ class HelpAboutMixin:
         text_widget.tag_configure("md_caption", foreground=palette["muted"], font=(SANS_FONT, 10, "italic"))
         text_widget.tag_configure("align_center", justify="center")
         text_widget.tag_configure("align_right", justify="right")
+        text_widget.tag_configure("md_indent", lmargin1=24, lmargin2=24)
 
     def apply_help_theme(self):
         """Refresh Help, About, and translation-editor styling after a theme change."""
@@ -169,7 +176,26 @@ class HelpAboutMixin:
         self.global_help_image_cache[document_key].clear()
 
         link_counter = 0
+        in_code_block = False
+        code_fence = None
         for raw_line in markdown.splitlines():
+            fence_match = re.match(r"^\s*(```+|~~~+)(.*)$", raw_line)
+            if fence_match:
+                fence = fence_match.group(1)
+                if not in_code_block:
+                    in_code_block = True
+                    code_fence = fence[0]
+                    text_widget.insert("end", "\n")
+                elif fence[0] == code_fence:
+                    in_code_block = False
+                    code_fence = None
+                    text_widget.insert("end", "\n")
+                else:
+                    text_widget.insert("end", raw_line + "\n", ("code_block",))
+                continue
+            if in_code_block:
+                text_widget.insert("end", raw_line + "\n", ("code_block",))
+                continue
             anchor_match = re.search(r"\s*<!--\s*anchor:\s*([A-Za-z0-9_-]+)\s*-->\s*$", raw_line)
             line = re.sub(r"\s*<!--\s*anchor:\s*[A-Za-z0-9_-]+\s*-->\s*$", "", raw_line).rstrip()
             image_match = re.match(r"^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"([^\"]*)\")?\)\s*$", line)
@@ -205,7 +231,19 @@ class HelpAboutMixin:
                 link_counter = self._insert_markdown_inline(text_widget, prefix.group(2), document_key, link_counter)
                 text_widget.insert("end", "\n")
             else:
-                link_counter = self._insert_markdown_inline(text_widget, line, document_key, link_counter)
+                # Two leading spaces in ordinary Markdown lines force a visual
+                # indentation. Use text margins so wrapped lines stay aligned.
+                if line.startswith("  "):
+                    line_start = text_widget.index("end-1c")
+                    link_counter = self._insert_markdown_inline(
+                        text_widget, line[2:], document_key, link_counter
+                    )
+                    line_end = text_widget.index("end-1c")
+                    text_widget.tag_add("md_indent", line_start, line_end)
+                else:
+                    link_counter = self._insert_markdown_inline(
+                        text_widget, line, document_key, link_counter
+                    )
                 text_widget.insert("end", "\n")
         text_widget.configure(state="disabled")
         text_widget.yview_moveto(0)

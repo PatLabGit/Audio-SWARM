@@ -13,7 +13,7 @@ from tkinter import ttk
 from app.localization_tool.translation_engine import TranslationEngine
 from app.localization_tool.translation_languages import LANGUAGES
 from app.localization_tool.translation_project import read_registry, register_project
-from app.localization_tool.translation_feedback import show_feedback
+from app.gui.translation_feedback import show_feedback
 
 
 

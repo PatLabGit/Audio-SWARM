@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 from .legacy_renderer import LegacyRendererAdapter
 from .models import ProcessingResult, WaveformSettings
+from .options import CIRCULAR_MODES, CircularMode, image_extension
 
 ProgressCallback = Callable[[str, int, int], None]
 
@@ -34,7 +35,7 @@ def render_waveform(
     result = _renderer(settings, progress).render_waveform(source, destination)
     # Preview callers need the standalone image, even when the original renderer
     # also successfully creates a *_with_art audio file.
-    suffix = ".jpg" if settings.output_format == "JPG" else ".png"
+    suffix = "." + image_extension(settings.output_format)
     image_path = destination / f"{source.stem}{suffix}"
     if result.success and image_path.is_file():
         return ProcessingResult(source, image_path, True, result.message)
@@ -45,22 +46,23 @@ def render_circular_waveform(
     audio_path: str | Path,
     output_dir: str | Path,
     settings: WaveformSettings,
-    mode: str = "waveform",
+    mode: str = CircularMode.WAVEFORM,
     progress: ProgressCallback | None = None,
 ) -> ProcessingResult:
     """Render circular, radial-spectrum, or minimal output via the original engine."""
     source = Path(audio_path).expanduser().resolve()
     destination = Path(output_dir).expanduser().resolve()
-    mode_key = {"circular": "waveform", "radial": "spectrum"}.get(str(mode).lower(), str(mode).lower())
-    if mode_key not in {"waveform", "spectrum", "minimal"}:
+    mode_key = {"circular": CircularMode.WAVEFORM, "radial": CircularMode.SPECTRUM}.get(str(mode).lower(), str(mode).lower())
+    if mode_key not in CIRCULAR_MODES:
         return ProcessingResult(source, None, False, f"Unsupported circular mode: {mode}")
     result = _renderer(settings, progress).render_circular(source, destination, mode_key)
     suffix_name = {
-        "waveform": "circular",
-        "spectrum": "radial_spectrum",
-        "minimal": "minimal_circular",
+        CircularMode.WAVEFORM: "circular",
+        CircularMode.SPECTRUM: "radial_spectrum",
+        CircularMode.MINIMAL: "minimal_circular",
+        CircularMode.SINUSOIDAL: "sinusoidal_circular",
     }[mode_key]
-    suffix = ".jpg" if settings.output_format == "JPG" else ".png"
+    suffix = "." + image_extension(settings.output_format)
     image_path = destination / f"{source.stem}_{suffix_name}{suffix}"
     if result.success and image_path.is_file():
         return ProcessingResult(source, image_path, True, result.message)

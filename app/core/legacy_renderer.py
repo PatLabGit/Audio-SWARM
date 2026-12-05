@@ -1,18 +1,22 @@
-"""Compatibility bridge that executes the original Audio-SWARM render/embedding code.
+"""Bridge that executes the original Audio-SWARM render/embedding code.
 
 The rendering formulas, slice loops, geometry paths and metadata-writing helpers are
-kept verbatim in ``LegacyRenderCore`` (see ``engine.py``). This adapter supplies the settings and safe
-logging callbacks expected by that original implementation without importing Tk UI
-objects into the core package.
+kept verbatim in ``LegacyRenderCore`` (see ``engine.py``). This adapter is the "render
+host" those routines are called with: it resolves ``WaveformSettings`` into an immutable
+``RenderParams`` and supplies the logging (``write_system_log``) and translation (``tr``)
+callbacks. Nothing here knows about any front end.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 import shutil
 import tempfile
 import re
 from matplotlib.colors import LinearSegmentedColormap
+
+from .options import CircularMode, image_extension
+from .render_params import RenderParams
 
 
 def _core():
@@ -29,13 +33,6 @@ def _embedded_suffix(audio_path):
     return _EMBED_EXT.get(ext, ext)
 
 
-class _Value:
-    def __init__(self, value):
-        self.value = value
-    def get(self):
-        return self.value
-
-
 class LegacyRendererAdapter:
     def __init__(self, settings, logger=None, single_file=False, popup=None, translator=None):
         self.settings = settings
@@ -46,56 +43,7 @@ class LegacyRendererAdapter:
         self._batch_log_context = None
         self._batch_circular_mode = None
         self.output_stem = None  # set per track by the batch loop when two sources share a final name
-        extra = dict(getattr(settings, "extra", {}) or {})
-        stops = list(getattr(settings, "gradient_stops", ()) or (getattr(settings, "solid_color", "#ffffff"),))
-        if getattr(settings, "reverse_gradient", False) and not getattr(settings, "solid_color_mode", False):
-            stops.reverse()
-        self.color_nodes = stops
-        self.bg_solid_color = getattr(settings, "background_color", "#000000")
-        self.root = SimpleNamespace(after=self._after)
-        self._values = {
-            "format_menu": getattr(settings, "output_format", "PNG"),
-            "width_val": getattr(settings, "width", 1920),
-            "height_val": getattr(settings, "height", 1080),
-            "target_dpi": getattr(settings, "dpi", 100),
-            "num_bars": getattr(settings, "bars", 160),
-            "slices_val": getattr(settings, "slices", 64),
-            "is_transparent": getattr(settings, "transparent", False),
-            "is_solid_color_mode": getattr(settings, "solid_color_mode", False),
-            "keep_standalone_png": getattr(settings, "keep_standalone_image", True),
-            "generate_image_only": getattr(settings, "generate_image_only", False),
-            "gradient_direction": self._direction(getattr(settings, "gradient_direction", "Vertical")),
-            "peak_geometry_shape": getattr(settings, "geometry", "Standard Classic Bars"),
-            "reverse_color_map": getattr(settings, "reverse_gradient", False),
-            "circular_size": extra.get("circular_size", getattr(settings, "width", 2000)),
-            "circular_mode": extra.get("circular_mode", "waveform"),
-            "circular_rotation": extra.get("circular_rotation", 0),
-            "circular_inner_radius": extra.get("circular_inner_radius", 0.38),
-            "circular_inward": extra.get("circular_inward", False),
-            "circular_outward": extra.get("circular_outward", True),
-            "radial_spectrum_inner_radius": extra.get("radial_spectrum_inner_radius", 0.38),
-            "radial_spectrum_inward": extra.get("radial_spectrum_inward", False),
-            "radial_spectrum_outward": extra.get("radial_spectrum_outward", True),
-            "radial_spectrum_bins": extra.get("radial_spectrum_bins", 180),
-            "radial_spectrum_sensitivity": extra.get("radial_spectrum_sensitivity", 2.0),
-            "minimal_wave_base_radius": extra.get("minimal_wave_base_radius", 0.58),
-            "minimal_wave_amplitude": extra.get("minimal_wave_amplitude", 0.25),
-            "minimal_wave_line_width": extra.get("minimal_wave_line_width", 2.0),
-        }
-        self._values["color_nodes"] = self.color_nodes
-        for key, value in self._values.items():
-            setattr(self, key, value if key == "color_nodes" else _Value(value))
-
-    @staticmethod
-    def _direction(value):
-        value = str(value).strip().lower()
-        return "Horizontal" if value.startswith("h") else "Vertical"
-
-    def _after(self, _delay, callback=None):
-        # Never touch Tk from a worker thread. The supplied logger is thread-safe by
-        # contract; defer scheduling semantics to the host engine's callback.
-        if callback is not None:
-            callback()
+        self.params = RenderParams.from_settings(settings)
 
     def tr(self, text):
         return self.translator(text)
@@ -128,9 +76,10 @@ class LegacyRendererAdapter:
             # batch output images are normalized to the source stem.
             if message.startswith("📸 Circular image generated:"):
                 mode_suffix = {
-                    "waveform": "_circular",
-                    "spectrum": "_radial_spectrum",
-                    "minimal": "_minimal_circular",
+                    CircularMode.WAVEFORM: "_circular",
+                    CircularMode.SPECTRUM: "_radial_spectrum",
+                    CircularMode.MINIMAL: "_minimal_circular",
+                    CircularMode.SINUSOIDAL: "_sinusoidal_circular",
                 }.get(self._batch_circular_mode, "_circular")
                 if mode_suffix:
                     message = re.sub(
@@ -164,13 +113,13 @@ class LegacyRendererAdapter:
         audio_path, output_dir = Path(audio_path), Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         settings = self.settings
-        stops = list(self.color_nodes)
+        stops = list(self.params.color_nodes)
         cmap = LinearSegmentedColormap.from_list("user_grad", stops)
         scratch_dir = Path(tempfile.mkdtemp(prefix=".swarm_single_", dir=output_dir)) if self.single_file else output_dir
         try:
             try:
                 _core().execute_single_waveform_render(
-                    self, str(audio_path), str(scratch_dir), cmap
+                    self, str(audio_path), str(scratch_dir), cmap, self.params
                 )
             except Exception as exc:
                 if self.single_file:
@@ -179,7 +128,7 @@ class LegacyRendererAdapter:
             finally:
                 plt.close("all")
 
-            suffix = ".jpg" if getattr(settings, "output_format", "PNG") == "JPG" else ".png"
+            suffix = "." + image_extension(getattr(settings, "output_format", "PNG"))
             image_path = scratch_dir / f"{audio_path.stem}{suffix}"
             embedded = scratch_dir / f"{audio_path.stem}_with_art{_embedded_suffix(audio_path)}"
             if audio_path.suffix.lower() == ".aac":
@@ -236,31 +185,14 @@ class LegacyRendererAdapter:
         """Render one preview through the original engine's drawing pipeline only."""
         audio_path, output_dir, output_image_path = Path(audio_path), Path(output_dir), Path(output_image_path)
         output_dir.mkdir(parents=True, exist_ok=True)
-        stops = list(self.color_nodes)
-        cmap = LinearSegmentedColormap.from_list("user_grad", stops)
-        settings = {
-            "format_menu": getattr(self.settings, "output_format", "PNG"),
-            "width_val": getattr(self.settings, "width", 1000),
-            "height_val": getattr(self.settings, "height", 120),
-            "target_dpi": getattr(self.settings, "dpi", 100),
-            "num_bars": getattr(self.settings, "bars", 135),
-            "slices_val": getattr(self.settings, "slices", 25),
-            "is_transparent": getattr(self.settings, "transparent", True),
-            "bg_solid_color": getattr(self.settings, "background_color", "#404040"),
-            "is_solid_color_mode": getattr(self.settings, "solid_color_mode", False),
-            "color_nodes": list(self.color_nodes),
-            "keep_standalone_png": True,
-            "gradient_direction": self._direction(getattr(self.settings, "gradient_direction", "Vertical")),
-            "peak_geometry_shape": getattr(self.settings, "geometry", "Rectangle"),
-            "reverse_color_map": getattr(self.settings, "reverse_gradient", False),
-        }
+        params = replace(self.params, keep_standalone_image=True)
+        cmap = LinearSegmentedColormap.from_list("user_grad", list(params.color_nodes))
         try:
             success = _core().execute_single_waveform_render(
-                self, str(audio_path), str(output_dir), cmap,
+                self, str(audio_path), str(output_dir), cmap, params,
                 preview_only=True,
                 render_size=(int(self.settings.width), int(self.settings.height)),
                 output_image_path=str(output_image_path),
-                preview_settings=settings,
             )
             return bool(success and output_image_path.is_file() and output_image_path.stat().st_size > 0)
         finally:
@@ -272,27 +204,13 @@ class LegacyRendererAdapter:
         from .models import ProcessingResult
         audio_path, output_dir, output_image_path = Path(audio_path), Path(output_dir), Path(output_image_path)
         output_dir.mkdir(parents=True, exist_ok=True)
-        self.circular_mode = _Value(mode)
-        settings = {
-            "format": getattr(self.settings, "output_format", "PNG"),
-            "target_dpi": getattr(self.settings, "dpi", 100),
-            "is_transparent": getattr(self.settings, "transparent", True),
-            "bg_solid_color": getattr(self.settings, "background_color", "#404040"),
-            "is_solid_color_mode": getattr(self.settings, "solid_color_mode", False),
-            "color_nodes": list(self.color_nodes),
-            "reverse_color_map": getattr(self.settings, "reverse_gradient", False),
-            "gradient_direction": self._direction(getattr(self.settings, "gradient_direction", "Vertical")),
-            "peak_geometry_shape": getattr(self.settings, "geometry", "Rectangle"),
-            "num_bars": getattr(self.settings, "bars", 135),
-            "circular_mode": mode,
-            **dict(getattr(self.settings, "extra", {}) or {}),
-        }
+        params = RenderParams.from_settings(self.settings, preview=True, circular_mode=mode)
         try:
             success = _core().execute_single_circular_waveform(
                 self, str(audio_path), str(output_dir),
-                LinearSegmentedColormap.from_list("user_grad", list(self.color_nodes)),
+                LinearSegmentedColormap.from_list("user_grad", list(params.color_nodes)), params,
                 mode=mode, render_size=int(render_size), output_image_path=str(output_image_path),
-                preview_only=True, preview_settings=settings,
+                preview_only=True,
             )
             if success and output_image_path.is_file() and output_image_path.stat().st_size > 0:
                 return ProcessingResult(audio_path, output_image_path, True, "Original engine preview generated.")
@@ -308,13 +226,13 @@ class LegacyRendererAdapter:
         from .models import ProcessingResult
         audio_path, output_dir = Path(audio_path), Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
-        self.circular_mode = _Value(mode)
+        params = self.params.with_circular_mode(mode)
         self._batch_circular_mode = mode
         scratch_dir = Path(tempfile.mkdtemp(prefix=".swarm_single_", dir=output_dir)) if self.single_file else output_dir
         try:
             try:
                 _core().execute_single_circular_waveform(
-                    self, str(audio_path), str(scratch_dir), None, mode=mode
+                    self, str(audio_path), str(scratch_dir), None, params, mode=mode
                 )
             except Exception as exc:
                 if self.single_file:
@@ -325,7 +243,7 @@ class LegacyRendererAdapter:
             # All circular modes use the same output-image suffix. Rendering mode
             # is independent of the filename.
             suffix_name = "with_art"
-            suffix = ".jpg" if getattr(self.settings, "output_format", "PNG") == "JPG" else ".png"
+            suffix = "." + image_extension(getattr(self.settings, "output_format", "PNG"))
             image_path = scratch_dir / f"{audio_path.stem}_{suffix_name}{suffix}"
             embedded = scratch_dir / f"{audio_path.stem}_with_art{_embedded_suffix(audio_path)}"
             if audio_path.suffix.lower() == ".aac":

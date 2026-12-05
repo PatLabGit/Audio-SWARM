@@ -14,8 +14,12 @@ from .models import (
     ProgressCallback,
     WaveformSettings,
 )
+from .backdrop import build_background
 from .legacy_renderer import LegacyRendererAdapter
+from .progress import ProgressKind, format_progress
+from .options import CIRCULAR_MODES, EMBEDDABLE_FORMATS, CircularMode, Direction, Geometry, OutputFormat, image_extension
 from .process import ffmpeg_command, run_quiet
+from .sinusoidal import SinusoidalMode, draw_sinusoidal, levels_from_samples, normalize_levels
 import os
 import wave
 import base64
@@ -74,6 +78,13 @@ def _unique_output_stem(audio_path, counts):
 
 class _DecodeError(Exception):
     """Raised when FFmpeg cannot decode a track; the message holds the details."""
+
+
+def _draw_background(fig, array):
+    """Place ``array`` behind everything else on ``fig`` (works for raster and vector output)."""
+    background = fig.add_axes([0, 0, 1, 1], zorder=-10)
+    background.imshow(array, aspect="auto", interpolation="antialiased")
+    background.axis("off")
 
 
 def _decode_audio_bytes(audio_path):
@@ -144,7 +155,7 @@ class ProcessingEngine:
                 break
             destination_dir = mirrored_output_directory(source_path, audio_path, output_root)
             if progress is not None:
-                progress(f"{index}/{len(audio_files)}: Rendering {audio_path.name}", index - 1, len(audio_files))
+                progress(format_progress(ProgressKind.RENDER, index, len(audio_files), audio_path.name), index - 1, len(audio_files))
             # Folder drops copy WAV audio into the output tree as requested. For a
             # single-file drop output_root is the source folder, so no redundant copy.
             if source_path.is_dir() and audio_path.suffix.lower() == ".wav" and not settings.generate_image_only:
@@ -158,7 +169,7 @@ class ProcessingEngine:
             result = renderer.render_waveform(audio_path, destination_dir)
             results.append(result)
             if progress is not None:
-                progress(f"{index}/{len(audio_files)}: Rendering {audio_path.name}", index, len(audio_files))
+                progress(format_progress(ProgressKind.RENDER, index, len(audio_files), audio_path.name), index, len(audio_files))
         return BatchResult(tuple(results), was_cancelled)
 
     def render_circular_batch(
@@ -179,14 +190,14 @@ class ProcessingEngine:
         results: list[ProcessingResult] = []
         was_cancelled = False
         output_counts = _embedded_output_counts(audio_files)
-        normalized_mode = {"radial": "waveform", "waveform": "waveform", "spectrum": "spectrum", "minimal": "minimal"}.get(mode, mode)
+        normalized_mode = {"radial": CircularMode.WAVEFORM, **{m: m for m in CIRCULAR_MODES}}.get(mode, mode)
         for index, audio_path in enumerate(audio_files, start=1):
             if cancelled is not None and cancelled():
                 was_cancelled = True
                 break
             destination_dir = mirrored_output_directory(source_path, audio_path, output_root)
             if progress is not None:
-                progress(f"{index}/{len(audio_files)}: Circular: Rendering {audio_path.name}", index - 1, len(audio_files))
+                progress(format_progress(ProgressKind.CIRCULAR, index, len(audio_files), audio_path.name), index - 1, len(audio_files))
             if source_path.is_dir() and audio_path.suffix.lower() == ".wav" and not settings.generate_image_only:
                 try:
                     shutil.copy2(audio_path, destination_dir / audio_path.name)
@@ -198,7 +209,7 @@ class ProcessingEngine:
             result = renderer.render_circular(audio_path, destination_dir, normalized_mode)
             results.append(result)
             if progress is not None:
-                progress(f"{index}/{len(audio_files)}: Circular: Rendering {audio_path.name}", index, len(audio_files))
+                progress(format_progress(ProgressKind.CIRCULAR, index, len(audio_files), audio_path.name), index, len(audio_files))
         return BatchResult(tuple(results), was_cancelled)
 
     def merge_artwork_batch(
@@ -252,7 +263,7 @@ class ProcessingEngine:
                 break
             image_path = image_files[index - 1]
             if progress is not None:
-                progress(f"{index}/{pair_count}: Merging Pair {audio_path.name} 🔗 {image_path.name}", index - 1, pair_count)
+                progress(format_progress(ProgressKind.MERGE, index, pair_count, audio_path.name, image_path.name), index - 1, pair_count)
             destination_dir = mirrored_output_directory(source_path, audio_path, output_root)
             prepared_path: Path | None = None
             try:
@@ -274,7 +285,7 @@ class ProcessingEngine:
             elif not result.success:
                 self._log(self._translator("❌ Could not embed artwork for '{filename}': {error}. The standalone image was kept.").format(filename=audio_path.name, error=result.message))
             if progress is not None:
-                progress(f"{index}/{pair_count}: Merging Pair {audio_path.name} 🔗 {image_path.name}", index, pair_count)
+                progress(format_progress(ProgressKind.MERGE, index, pair_count, audio_path.name, image_path.name), index, pair_count)
         return BatchResult(tuple(results), was_cancelled)
 
 
@@ -438,44 +449,38 @@ class LegacyRenderCore:
                     pass
 
 
-    def execute_single_waveform_render(self, audio_path, output_dir, cmap_engine, preview_only=False, render_size=None, output_image_path=None, preview_settings=None):
+    def execute_single_waveform_render(self, audio_path, output_dir, cmap_engine, p, preview_only=False, render_size=None, output_image_path=None):
         """Render with the canonical waveform math; preview mode only changes output handling."""
-        def setting(name, widget_name):
-            if preview_settings is not None:
-                return preview_settings[name]
-            value = getattr(self, widget_name)
-            return value.get() if callable(getattr(value, "get", None)) else value
-
         file_name = os.path.basename(audio_path)
         file_base, file_ext = os.path.splitext(file_name)
         ext = file_ext.lower()
 
-        is_jpg = (setting("format_menu", "format_menu") == "JPG" and not preview_only)
-        out_img_ext = "jpg" if is_jpg else "png"
+        is_jpg = (p.output_format == "JPG" and not preview_only)
+        out_img_ext = "png" if preview_only else image_extension(p.output_format)
         if output_image_path is None:
             output_image_path = os.path.join(output_dir, f"{file_base}.{out_img_ext}")
         try:
             raw_bytes = _decode_audio_bytes(audio_path)
         except _DecodeError as exc:
-            self.root.after(0, lambda fn=file_name: self.write_system_log(
-                self.tr("❌ Error: Core engine codec failure decoding '{filename}'.").format(filename=fn)
-            ))
-            self.root.after(0, lambda fn=file_name, err=str(exc): self.write_system_log(
-                self.tr("Audio decoding details for '{filename}': {error}").format(filename=fn, error=err)
-            ))
+            self.write_system_log(
+                self.tr("❌ Error: Core engine codec failure decoding '{filename}'.").format(filename=file_name)
+            )
+            self.write_system_log(
+                self.tr("Audio decoding details for '{filename}': {error}").format(filename=file_name, error=str(exc))
+            )
             return
 
         if not raw_bytes:
-            self.root.after(0, lambda fn=file_name: self.write_system_log(
-                self.tr("⚠️ Track '{filename}' contains no audio samples.").format(filename=fn)
-            ))
+            self.write_system_log(
+                self.tr("⚠️ Track '{filename}' contains no audio samples.").format(filename=file_name)
+            )
             return
         pcm = np.frombuffer(raw_bytes, dtype='<i2')
-        bars = setting("num_bars", "num_bars")
+        bars = p.bars
         samples_per_bar = len(pcm) // bars
         
         if samples_per_bar == 0:
-            self.root.after(0, lambda: self.write_system_log(self.tr("⚠️ Track '{filename}' is too short for the selected bar count.").format(filename=file_name)))
+            self.write_system_log(self.tr("⚠️ Track '{filename}' is too short for the selected bar count.").format(filename=file_name))
             return
 
         usable = samples_per_bar * bars
@@ -484,267 +489,295 @@ class LegacyRenderCore:
         max_peak = int(raw_heights.max()) if raw_heights.max() > 0 else 1
         normalized_heights = [(float(h) / max_peak) * 0.9 + 0.1 for h in raw_heights]
 
-        render_dpi = 100 if preview_only else max(1, int(setting("target_dpi", "target_dpi")))
+        render_dpi = 100 if preview_only else max(1, int(p.dpi))
         if render_size is not None:
             w_in = int(render_size[0]) / render_dpi
             h_in = int(render_size[1]) / render_dpi
         else:
-            w_in = setting("width_val", "width_val") / render_dpi
-            h_in = setting("height_val", "height_val") / render_dpi
+            w_in = p.width / render_dpi
+            h_in = p.height / render_dpi
 
-        canvas_bg = 'none' if (setting("is_transparent", "is_transparent") and not is_jpg) else setting("bg_solid_color", "bg_solid_color")
+        canvas_bg = 'none' if (p.transparent and not is_jpg) else p.background_color
+        background_array, background_error = build_background(p, w_in * render_dpi, h_in * render_dpi)
+        if background_error:
+            self.write_system_log(self.tr("⚠️ Backdrop image could not be used ({error}); the backdrop color is used instead.").format(error=background_error))
+        axes_bg = 'none' if background_array is not None else canvas_bg
         fig, ax = plt.subplots(figsize=(w_in, h_in), dpi=render_dpi, facecolor=canvas_bg)
-        ax.set_facecolor(canvas_bg)
+        ax.set_facecolor(axes_bg)
+        if background_array is not None:
+            _draw_background(fig, background_array)
 
         x_positions = np.arange(bars)
 
 
 
-        # THE UNIFIED MULTI-GEOMETRY WAVE RENDERING ENGINE PIPELINE
-        geom_type = setting("peak_geometry_shape", "peak_geometry_shape")
-        is_solid = setting("is_solid_color_mode", "is_solid_color_mode")
-        
-        # Calculate a highly responsive vector border thickness based on your total bar counts
-        calculated_edge_width = 0.75 if bars > 180 else 1.2
-        # Lollipop stems stay thin, while the endpoint dots remain clearly
-        # distinguishable and scale with the spacing between bars.
-        bar_spacing_pt = (w_in * 72.0) / max(1, bars)
-        lollipop_stem_width_pt = max(0.65, bar_spacing_pt * 0.24)
-        lollipop_marker_size = max(2.0, bar_spacing_pt * 0.70)
-
-        def draw_sliced_pointed_bar(x, height, y0, y1, color, shape, overlap=0.0):
-            """Draw a color slice while preserving the exact pointed silhouette."""
-            h = max(float(height), 1e-9)
-            # Slight overlap prevents antialiased black hairlines between adjacent slices.
-            a = max(0.0, y0 - overlap)
-            b = min(h, y1 + overlap)
-            if shape == "Spike":
-                # A single continuous triangular silhouette from centerline to peak.
-                w0 = 0.375 * max(0.0, 1.0 - a / h)
-                w1 = 0.375 * max(0.0, 1.0 - b / h)
-                ax.fill([x-w0, x+w0, x+w1, x-w1], [a, a, b, b],
-                        color=color, edgecolor='none', linewidth=0, antialiased=False)
-                ax.fill([x-w0, x+w0, x+w1, x-w1], [-a, -a, -b, -b],
-                        color=color, edgecolor='none', linewidth=0, antialiased=False)
-
-        def draw_arrow_spear(x, height, color, stem_width=0.13, head_half_width=0.22):
-            """Draw a clear arrowhead on a slightly thicker stem."""
-            h = max(float(height), 1e-9)
-            # Keep the arrowhead visibly triangular at both high and low bar counts.
-            head_h = min(h * 0.16, 0.16, h * 0.35)
-            stem_end = max(0.0, h - head_h)
-            ax.bar(x, stem_end, width=stem_width, color=color, bottom=0,
-                   edgecolor='none', linewidth=0)
-            ax.bar(x, stem_end, width=stem_width, color=color, bottom=-stem_end,
-                   edgecolor='none', linewidth=0)
-            ax.fill([x-head_half_width, x, x+head_half_width],
-                    [stem_end, h, stem_end], color=color, edgecolor='none', linewidth=0)
-            ax.fill([x-head_half_width, x, x+head_half_width],
-                    [-stem_end, -h, -stem_end], color=color, edgecolor='none', linewidth=0)
-
-        if is_solid:
-            # Solid mode has exactly one active node; pass a single color to Matplotlib.
-            target_color = setting("color_nodes", "color_nodes")[0]
-            if geom_type == "Capsule":
-                # Rectangles do not support rounded bar ends reliably. Draw each
-                # symmetric bar as a round-capped vertical stroke instead.
-                capsule_width_pt = max(1.0, (w_in * 72.0 / max(1, bars)) * 0.75)
-                for i, height in enumerate(normalized_heights):
-                    ax.plot([x_positions[i], x_positions[i]], [-height, height],
-                            color=target_color, linewidth=capsule_width_pt,
-                            solid_capstyle="round", antialiased=True)
-            elif geom_type == "Lollipop":
-                for i, height in enumerate(normalized_heights):
-                    ax.plot([x_positions[i], x_positions[i]], [-height, height],
-                            color=target_color, linewidth=lollipop_stem_width_pt,
-                            solid_capstyle="butt", antialiased=True)
-                    ax.plot([x_positions[i], x_positions[i]], [height, -height],
-                            marker='o', markersize=lollipop_marker_size,
-                            color=target_color, markeredgecolor='none', linestyle='None')
-            elif geom_type == "Spike":
-                for i, height in enumerate(normalized_heights):
-                    ax.fill([x_positions[i]-0.375, x_positions[i], x_positions[i]+0.375], [0, height, 0], color=target_color, edgecolor='none')
-                    ax.fill([x_positions[i]-0.375, x_positions[i], x_positions[i]+0.375], [0, -height, 0], color=target_color, edgecolor='none')
-            elif geom_type == "ArrowSpear":
-                for i, height in enumerate(normalized_heights):
-                    draw_arrow_spear(x_positions[i], height, target_color)
+        if p.sinusoidal_linear is not None:
+            # Sinusoidal style replaces the bars; every output option below is shared.
+            if p.solid_color_mode:
+                sine_color_map, sine_solid = None, p.color_nodes[0]
             else:
-                ax.bar(x_positions, normalized_heights, width=0.75, color=target_color, bottom=0, edgecolor='none')
-                ax.bar(x_positions, normalized_heights, width=0.75, color=target_color, bottom=-np.array(normalized_heights), edgecolor='none')
-            
-        elif setting("gradient_direction", "gradient_direction") == "Horizontal":
-            for i, height in enumerate(normalized_heights):
-                position_ratio = i / (bars - 1) if bars > 1 else 0
-                bar_color = cmap_engine(position_ratio)
-                
-                if geom_type == "Capsule":
-                    # Round-capped strokes create genuine rounded tips in horizontal flow.
-                    capsule_width_pt = max(1.0, (w_in * 72.0 / max(1, bars)) * 0.75)
-                    ax.plot([x_positions[i], x_positions[i]], [-height, height],
-                            color=bar_color, linewidth=capsule_width_pt,
-                            solid_capstyle="round", antialiased=True)
-                elif geom_type == "Lollipop":
-                    ax.plot([x_positions[i], x_positions[i]], [-height, height],
-                            color=bar_color, linewidth=lollipop_stem_width_pt,
-                            solid_capstyle="butt", antialiased=True)
-                    ax.plot([x_positions[i], x_positions[i]], [height, -height],
-                            marker='o', markersize=lollipop_marker_size,
-                            color=bar_color, markeredgecolor='none', linestyle='None')
-                elif geom_type == "Spike":
-                    ax.fill([x_positions[i]-0.375, x_positions[i], x_positions[i]+0.375], [0, height, 0], color=bar_color, edgecolor='none')
-                    ax.fill([x_positions[i]-0.375, x_positions[i], x_positions[i]+0.375], [0, -height, 0], color=bar_color, edgecolor='none')
-                elif geom_type == "ArrowSpear":
-                    draw_arrow_spear(x_positions[i], height, bar_color)
-                else:
-                    ax.bar(x_positions[i], height, width=0.75, color=bar_color, bottom=0, edgecolor='none')
-                    ax.bar(x_positions[i], height, width=0.75, color=bar_color, bottom=-height, edgecolor='none')
-                
-
+                sine_color_map, sine_solid = cmap_engine, p.color_nodes[0]
+            draw_sinusoidal(
+                ax, p.sinusoidal_linear, SinusoidalMode.LINEAR,
+                levels=normalize_levels(np.asarray(normalized_heights, dtype=np.float32)),
+                color_map=sine_color_map, solid_color=sine_solid,
+                horizontal_gradient=(p.gradient_direction == Direction.HORIZONTAL),
+            )
         else:
-            # Option C: Vertical Slices Peak Meter Flow Mode
-            slices = setting("slices_val", "slices_val")
-            
-            if geom_type == "Capsule":
-                #  TRUE CAPSULE FIX: Uses native coordinate grid widths instead of pixel blocks
-                # This guarantees bars never smash together, leaving clean, distinct pill gaps!
-                for i, height in enumerate(normalized_heights):
-                    y_coords = np.linspace(0, height, slices)
-                    
-                    # Calculate a precise relative width that exactly mimics a 0.75 bar width setting
-                    native_scale_width = (fig.get_size_inches()[0] * fig.dpi) / bars * 0.55
-                    native_scale_width = max(1.0, native_scale_width) # Protect low-res runs from vanishing
-                    
-                    for s in range(len(y_coords) - 1):
-                        b_val = y_coords[s]
-                        t_val = y_coords[s + 1]
-                        slice_color = cmap_engine(b_val)
-                        
-                        # Draw top track pill components cleanly
-                        ax.plot([x_positions[i], x_positions[i]], [b_val, t_val], 
-                                color=slice_color, solid_capstyle='round', linewidth=native_scale_width)
-                        # Draw bottom mirroring pill components cleanly
-                        ax.plot([x_positions[i], x_positions[i]], [-b_val, -t_val], 
-                                color=slice_color, solid_capstyle='round', linewidth=native_scale_width)
+            # THE UNIFIED MULTI-GEOMETRY WAVE RENDERING ENGINE PIPELINE
+            geom_type = p.geometry
+            is_solid = p.solid_color_mode
+        
+            # Calculate a highly responsive vector border thickness based on your total bar counts
+            calculated_edge_width = 0.75 if bars > 180 else 1.2
+            # Lollipop stems stay thin, while the endpoint dots remain clearly
+            # distinguishable and scale with the spacing between bars.
+            bar_spacing_pt = (w_in * 72.0) / max(1, bars)
+            lollipop_stem_width_pt = max(0.65, bar_spacing_pt * 0.24)
+            lollipop_marker_size = max(2.0, bar_spacing_pt * 0.70)
 
+            def draw_sliced_pointed_bar(x, height, y0, y1, color, shape, overlap=0.0):
+                """Draw a color slice while preserving the exact pointed silhouette."""
+                h = max(float(height), 1e-9)
+                # Slight overlap prevents antialiased black hairlines between adjacent slices.
+                a = max(0.0, y0 - overlap)
+                b = min(h, y1 + overlap)
+                if shape == Geometry.SPIKE:
+                    # A single continuous triangular silhouette from centerline to peak.
+                    w0 = 0.375 * max(0.0, 1.0 - a / h)
+                    w1 = 0.375 * max(0.0, 1.0 - b / h)
+                    ax.fill([x-w0, x+w0, x+w1, x-w1], [a, a, b, b],
+                            color=color, edgecolor='none', linewidth=0, antialiased=False)
+                    ax.fill([x-w0, x+w0, x+w1, x-w1], [-a, -a, -b, -b],
+                            color=color, edgecolor='none', linewidth=0, antialiased=False)
+
+            def draw_arrow_spear(x, height, color, stem_width=0.13, head_half_width=0.22):
+                """Draw a clear arrowhead on a slightly thicker stem."""
+                h = max(float(height), 1e-9)
+                # Keep the arrowhead visibly triangular at both high and low bar counts.
+                head_h = min(h * 0.16, 0.16, h * 0.35)
+                stem_end = max(0.0, h - head_h)
+                ax.bar(x, stem_end, width=stem_width, color=color, bottom=0,
+                       edgecolor='none', linewidth=0)
+                ax.bar(x, stem_end, width=stem_width, color=color, bottom=-stem_end,
+                       edgecolor='none', linewidth=0)
+                ax.fill([x-head_half_width, x, x+head_half_width],
+                        [stem_end, h, stem_end], color=color, edgecolor='none', linewidth=0)
+                ax.fill([x-head_half_width, x, x+head_half_width],
+                        [-stem_end, -h, -stem_end], color=color, edgecolor='none', linewidth=0)
+
+            if is_solid:
+                # Solid mode has exactly one active node; pass a single color to Matplotlib.
+                target_color = p.color_nodes[0]
+                if geom_type == Geometry.CAPSULE:
+                    # Rectangles do not support rounded bar ends reliably. Draw each
+                    # symmetric bar as a round-capped vertical stroke instead.
+                    capsule_width_pt = max(1.0, (w_in * 72.0 / max(1, bars)) * 0.75)
+                    for i, height in enumerate(normalized_heights):
+                        ax.plot([x_positions[i], x_positions[i]], [-height, height],
+                                color=target_color, linewidth=capsule_width_pt,
+                                solid_capstyle="round", antialiased=True)
+                elif geom_type == Geometry.LOLLIPOP:
+                    for i, height in enumerate(normalized_heights):
+                        ax.plot([x_positions[i], x_positions[i]], [-height, height],
+                                color=target_color, linewidth=lollipop_stem_width_pt,
+                                solid_capstyle="butt", antialiased=True)
+                        ax.plot([x_positions[i], x_positions[i]], [height, -height],
+                                marker='o', markersize=lollipop_marker_size,
+                                color=target_color, markeredgecolor='none', linestyle='None')
+                elif geom_type == Geometry.SPIKE:
+                    for i, height in enumerate(normalized_heights):
+                        ax.fill([x_positions[i]-0.375, x_positions[i], x_positions[i]+0.375], [0, height, 0], color=target_color, edgecolor='none')
+                        ax.fill([x_positions[i]-0.375, x_positions[i], x_positions[i]+0.375], [0, -height, 0], color=target_color, edgecolor='none')
+                elif geom_type == Geometry.ARROW_SPEAR:
+                    for i, height in enumerate(normalized_heights):
+                        draw_arrow_spear(x_positions[i], height, target_color)
+                else:
+                    ax.bar(x_positions, normalized_heights, width=0.75, color=target_color, bottom=0, edgecolor='none')
+                    ax.bar(x_positions, normalized_heights, width=0.75, color=target_color, bottom=-np.array(normalized_heights), edgecolor='none')
+            
+            elif p.gradient_direction == Direction.HORIZONTAL:
+                for i, height in enumerate(normalized_heights):
+                    position_ratio = i / (bars - 1) if bars > 1 else 0
+                    bar_color = cmap_engine(position_ratio)
+                
+                    if geom_type == Geometry.CAPSULE:
+                        # Round-capped strokes create genuine rounded tips in horizontal flow.
+                        capsule_width_pt = max(1.0, (w_in * 72.0 / max(1, bars)) * 0.75)
+                        ax.plot([x_positions[i], x_positions[i]], [-height, height],
+                                color=bar_color, linewidth=capsule_width_pt,
+                                solid_capstyle="round", antialiased=True)
+                    elif geom_type == Geometry.LOLLIPOP:
+                        ax.plot([x_positions[i], x_positions[i]], [-height, height],
+                                color=bar_color, linewidth=lollipop_stem_width_pt,
+                                solid_capstyle="butt", antialiased=True)
+                        ax.plot([x_positions[i], x_positions[i]], [height, -height],
+                                marker='o', markersize=lollipop_marker_size,
+                                color=bar_color, markeredgecolor='none', linestyle='None')
+                    elif geom_type == Geometry.SPIKE:
+                        ax.fill([x_positions[i]-0.375, x_positions[i], x_positions[i]+0.375], [0, height, 0], color=bar_color, edgecolor='none')
+                        ax.fill([x_positions[i]-0.375, x_positions[i], x_positions[i]+0.375], [0, -height, 0], color=bar_color, edgecolor='none')
+                    elif geom_type == Geometry.ARROW_SPEAR:
+                        draw_arrow_spear(x_positions[i], height, bar_color)
+                    else:
+                        ax.bar(x_positions[i], height, width=0.75, color=bar_color, bottom=0, edgecolor='none')
+                        ax.bar(x_positions[i], height, width=0.75, color=bar_color, bottom=-height, edgecolor='none')
+                
 
             else:
-                # Lollipop follows the user's slice-resolution setting below 200,
-                # preserving visible color bands. At 200, switch to a dense gradient
-                # for smooth stems while keeping the same lollipop geometry.
-                if geom_type == "Lollipop":
-                    configured_slices = max(2, int(slices))
+                # Option C: Vertical Slices Peak Meter Flow Mode
+                slices = p.slices
+            
+                if geom_type == Geometry.CAPSULE:
+                    #  TRUE CAPSULE FIX: Uses native coordinate grid widths instead of pixel blocks
+                    # This guarantees bars never smash together, leaving clean, distinct pill gaps!
                     for i, height in enumerate(normalized_heights):
-                        if configured_slices < 200:
-                            segment_count = configured_slices - 1
-                        else:
-                            segment_count = min(768, max(256, int(h_in * setting("target_dpi", "target_dpi") * height)))
-                        y_steps = np.linspace(0.0, height, segment_count + 1)
-                        upper_segments = [[(x_positions[i], y_steps[j]),
-                                           (x_positions[i], y_steps[j + 1])]
-                                          for j in range(segment_count)]
-                        lower_segments = [[(x_positions[i], -y_steps[j]),
-                                           (x_positions[i], -y_steps[j + 1])]
-                                          for j in range(segment_count)]
-                        segment_colors = [cmap_engine((y_steps[j] + y_steps[j + 1]) / 2.0)
-                                          for j in range(segment_count)]
-                        ax.add_collection(LineCollection(
-                            upper_segments, colors=segment_colors,
-                            linewidths=lollipop_stem_width_pt, antialiaseds=True))
-                        ax.add_collection(LineCollection(
-                            lower_segments, colors=segment_colors,
-                            linewidths=lollipop_stem_width_pt, antialiaseds=True))
-                        peak_color = cmap_engine(height)
-                        ax.plot([x_positions[i]], [height], marker='o', linestyle='None',
-                                markersize=lollipop_marker_size, color=peak_color,
-                                markeredgecolor='none')
-                        ax.plot([x_positions[i]], [-height], marker='o', linestyle='None',
-                                markersize=lollipop_marker_size, color=peak_color,
-                                markeredgecolor='none')
-                else:
-                    # Other geometry styles retain their existing slice-based rendering.
-                    for i, height in enumerate(normalized_heights):
-                        y_steps = np.linspace(0, height, slices)
+                        y_coords = np.linspace(0, height, slices)
+                    
+                        # Calculate a precise relative width that exactly mimics a 0.75 bar width setting
+                        native_scale_width = (fig.get_size_inches()[0] * fig.dpi) / bars * 0.55
+                        native_scale_width = max(1.0, native_scale_width) # Protect low-res runs from vanishing
+                    
+                        for s in range(len(y_coords) - 1):
+                            b_val = y_coords[s]
+                            t_val = y_coords[s + 1]
+                            slice_color = cmap_engine(b_val)
+                        
+                            # Draw top track pill components cleanly
+                            ax.plot([x_positions[i], x_positions[i]], [b_val, t_val], 
+                                    color=slice_color, solid_capstyle='round', linewidth=native_scale_width)
+                            # Draw bottom mirroring pill components cleanly
+                            ax.plot([x_positions[i], x_positions[i]], [-b_val, -t_val], 
+                                    color=slice_color, solid_capstyle='round', linewidth=native_scale_width)
 
-                        # For vertical-flow Sharp Spikes, keep the existing horizontal
-                        # gradient bands but clip them to one continuous triangular path.
-                        # This prevents the outer edges from becoming stair-stepped when
-                        # the gradient slice resolution is low, without changing the colors.
-                        if geom_type == "Spike":
-                            x = x_positions[i]
-                            half_width = 0.375
-                            upper_triangle = Polygon(
-                                [(x - half_width, 0), (x, height), (x + half_width, 0)],
-                                closed=True, facecolor='none', edgecolor='none',
-                                transform=ax.transData)
-                            lower_triangle = Polygon(
-                                [(x - half_width, 0), (x, -height), (x + half_width, 0)],
-                                closed=True, facecolor='none', edgecolor='none',
-                                transform=ax.transData)
-                            ax.add_patch(upper_triangle)
-                            ax.add_patch(lower_triangle)
+
+                else:
+                    # Lollipop follows the user's slice-resolution setting below 200,
+                    # preserving visible color bands. At 200, switch to a dense gradient
+                    # for smooth stems while keeping the same lollipop geometry.
+                    if geom_type == Geometry.LOLLIPOP:
+                        configured_slices = max(2, int(slices))
+                        for i, height in enumerate(normalized_heights):
+                            if configured_slices < 200:
+                                segment_count = configured_slices - 1
+                            else:
+                                segment_count = min(768, max(256, int(h_in * p.dpi * height)))
+                            y_steps = np.linspace(0.0, height, segment_count + 1)
+                            upper_segments = [[(x_positions[i], y_steps[j]),
+                                               (x_positions[i], y_steps[j + 1])]
+                                              for j in range(segment_count)]
+                            lower_segments = [[(x_positions[i], -y_steps[j]),
+                                               (x_positions[i], -y_steps[j + 1])]
+                                              for j in range(segment_count)]
+                            segment_colors = [cmap_engine((y_steps[j] + y_steps[j + 1]) / 2.0)
+                                              for j in range(segment_count)]
+                            ax.add_collection(LineCollection(
+                                upper_segments, colors=segment_colors,
+                                linewidths=lollipop_stem_width_pt, antialiaseds=True))
+                            ax.add_collection(LineCollection(
+                                lower_segments, colors=segment_colors,
+                                linewidths=lollipop_stem_width_pt, antialiaseds=True))
+                            peak_color = cmap_engine(height)
+                            ax.plot([x_positions[i]], [height], marker='o', linestyle='None',
+                                    markersize=lollipop_marker_size, color=peak_color,
+                                    markeredgecolor='none')
+                            ax.plot([x_positions[i]], [-height], marker='o', linestyle='None',
+                                    markersize=lollipop_marker_size, color=peak_color,
+                                    markeredgecolor='none')
+                    else:
+                        # Other geometry styles retain their existing slice-based rendering.
+                        for i, height in enumerate(normalized_heights):
+                            y_steps = np.linspace(0, height, slices)
+
+                            # For vertical-flow Sharp Spikes, keep the existing horizontal
+                            # gradient bands but clip them to one continuous triangular path.
+                            # This prevents the outer edges from becoming stair-stepped when
+                            # the gradient slice resolution is low, without changing the colors.
+                            if geom_type == Geometry.SPIKE:
+                                x = x_positions[i]
+                                half_width = 0.375
+                                upper_triangle = Polygon(
+                                    [(x - half_width, 0), (x, height), (x + half_width, 0)],
+                                    closed=True, facecolor='none', edgecolor='none',
+                                    transform=ax.transData)
+                                lower_triangle = Polygon(
+                                    [(x - half_width, 0), (x, -height), (x + half_width, 0)],
+                                    closed=True, facecolor='none', edgecolor='none',
+                                    transform=ax.transData)
+                                ax.add_patch(upper_triangle)
+                                ax.add_patch(lower_triangle)
+                                for s in range(len(y_steps) - 1):
+                                    b_val = y_steps[s]
+                                    t_val = y_steps[s + 1]
+                                    slice_color = cmap_engine(b_val)
+                                    upper_band = Rectangle(
+                                        (x - half_width, b_val), 2 * half_width,
+                                        t_val - b_val, facecolor=slice_color,
+                                        edgecolor='none', linewidth=0, antialiased=False)
+                                    lower_band = Rectangle(
+                                        (x - half_width, -t_val), 2 * half_width,
+                                        t_val - b_val, facecolor=slice_color,
+                                        edgecolor='none', linewidth=0, antialiased=False)
+                                    ax.add_patch(upper_band)
+                                    ax.add_patch(lower_band)
+                                    upper_band.set_clip_path(upper_triangle)
+                                    lower_band.set_clip_path(lower_triangle)
+                                continue
+
                             for s in range(len(y_steps) - 1):
                                 b_val = y_steps[s]
                                 t_val = y_steps[s + 1]
                                 slice_color = cmap_engine(b_val)
-                                upper_band = Rectangle(
-                                    (x - half_width, b_val), 2 * half_width,
-                                    t_val - b_val, facecolor=slice_color,
-                                    edgecolor='none', linewidth=0, antialiased=False)
-                                lower_band = Rectangle(
-                                    (x - half_width, -t_val), 2 * half_width,
-                                    t_val - b_val, facecolor=slice_color,
-                                    edgecolor='none', linewidth=0, antialiased=False)
-                                ax.add_patch(upper_band)
-                                ax.add_patch(lower_band)
-                                upper_band.set_clip_path(upper_triangle)
-                                lower_band.set_clip_path(lower_triangle)
-                            continue
 
-                        for s in range(len(y_steps) - 1):
-                            b_val = y_steps[s]
-                            t_val = y_steps[s + 1]
-                            slice_color = cmap_engine(b_val)
-
-                            if geom_type == "ArrowSpear":
-                                # Gradient stem slices stay narrow; only the outer peak gets
-                                # the small arrowhead, matching the original reference design.
-                                stem_width = 0.13
-                                head_half_width = 0.22
-                                # Match the solid/horizontal arrowhead proportions.
-                                head_h = min(height * 0.16, 0.16, height * 0.35)
-                                stem_end = max(0.0, height - head_h)
-                                if b_val < stem_end:
-                                    sb = b_val
-                                    st = min(t_val, stem_end)
-                                    if st > sb:
-                                        ax.bar(x_positions[i], st - sb, width=stem_width,
-                                               color=slice_color, bottom=sb, edgecolor='none', linewidth=0)
-                                        ax.bar(x_positions[i], st - sb, width=stem_width,
-                                               color=slice_color, bottom=-st, edgecolor='none', linewidth=0)
-                                # Draw each tip once after all stem slices (last slice only).
-                                if s == len(y_steps) - 2:
-                                    tip_color = cmap_engine(height)
-                                    ax.fill([x_positions[i]-head_half_width, x_positions[i],
-                                             x_positions[i]+head_half_width],
-                                            [stem_end, height, stem_end],
-                                            color=tip_color, edgecolor='none', linewidth=0)
-                                    ax.fill([x_positions[i]-head_half_width, x_positions[i],
-                                             x_positions[i]+head_half_width],
-                                            [-stem_end, -height, -stem_end],
-                                            color=tip_color, edgecolor='none', linewidth=0)
-                            else:
-                                ax.bar(x_positions[i], t_val - b_val, width=0.75, color=slice_color, bottom=b_val, edgecolor='none')
-                                ax.bar(x_positions[i], t_val - b_val, width=0.75, color=slice_color, bottom=-t_val, edgecolor='none')
+                                if geom_type == Geometry.ARROW_SPEAR:
+                                    # Gradient stem slices stay narrow; only the outer peak gets
+                                    # the small arrowhead, matching the original reference design.
+                                    stem_width = 0.13
+                                    head_half_width = 0.22
+                                    # Match the solid/horizontal arrowhead proportions.
+                                    head_h = min(height * 0.16, 0.16, height * 0.35)
+                                    stem_end = max(0.0, height - head_h)
+                                    if b_val < stem_end:
+                                        sb = b_val
+                                        st = min(t_val, stem_end)
+                                        if st > sb:
+                                            ax.bar(x_positions[i], st - sb, width=stem_width,
+                                                   color=slice_color, bottom=sb, edgecolor='none', linewidth=0)
+                                            ax.bar(x_positions[i], st - sb, width=stem_width,
+                                                   color=slice_color, bottom=-st, edgecolor='none', linewidth=0)
+                                    # Draw each tip once after all stem slices (last slice only).
+                                    if s == len(y_steps) - 2:
+                                        tip_color = cmap_engine(height)
+                                        ax.fill([x_positions[i]-head_half_width, x_positions[i],
+                                                 x_positions[i]+head_half_width],
+                                                [stem_end, height, stem_end],
+                                                color=tip_color, edgecolor='none', linewidth=0)
+                                        ax.fill([x_positions[i]-head_half_width, x_positions[i],
+                                                 x_positions[i]+head_half_width],
+                                                [-stem_end, -height, -stem_end],
+                                                color=tip_color, edgecolor='none', linewidth=0)
+                                else:
+                                    ax.bar(x_positions[i], t_val - b_val, width=0.75, color=slice_color, bottom=b_val, edgecolor='none')
+                                    ax.bar(x_positions[i], t_val - b_val, width=0.75, color=slice_color, bottom=-t_val, edgecolor='none')
 
 
    
-        ax.set_ylim(-1.1, 1.1)
-        ax.set_xlim(-1, bars)
+        if p.sinusoidal_linear is None:
+            ax.set_ylim(-1.1, 1.1)
+            ax.set_xlim(-1, bars)
         ax.axis('off')
         fig.subplots_adjust(top=1, bottom=0, right=1, left=0, hspace=0, wspace=0)
 
+        # Formats that cannot be embedded as cover art (WebP/SVG/PDF) get a temporary
+        # PNG copy for embedding; the requested format stays the standalone image.
+        embed_image_path, embed_is_jpg = output_image_path, is_jpg
         try:
-            fig.savefig(output_image_path, dpi=render_dpi, pad_inches=0, transparent=(setting("is_transparent", "is_transparent") and not is_jpg))
+            fig.savefig(output_image_path, dpi=render_dpi, pad_inches=0, transparent=(p.transparent and not is_jpg))
+            if (not preview_only and not p.generate_image_only and _EMBED_EXT.get(ext)
+                    and p.output_format not in EMBEDDABLE_FORMATS):
+                embed_image_path = os.path.join(output_dir, f".{file_base}_embed.png")
+                embed_is_jpg = False
+                fig.savefig(embed_image_path, dpi=render_dpi, pad_inches=0, transparent=p.transparent, format="png")
         finally:
             fig.clear()
             plt.close(fig)
@@ -755,13 +788,13 @@ class LegacyRenderCore:
         if preview_only:
             return os.path.isfile(output_image_path) and os.path.getsize(output_image_path) > 0
 
-        self.root.after(0, lambda: self.write_system_log(self.tr("📸 Image generated: {filename}").format(filename=os.path.basename(output_image_path))))
+        self.write_system_log(self.tr("📸 Image generated: {filename}").format(filename=os.path.basename(output_image_path)))
 
-        v_codec = "mjpeg" if is_jpg else "png"
+        v_codec = "mjpeg" if embed_is_jpg else "png"
 
         # Image-only mode deliberately stops after rendering and never invokes
         # Mutagen or FFmpeg artwork embedding.
-        if setting("generate_image_only", "generate_image_only"):
+        if p.generate_image_only:
             return True
 
         # Embed artwork only in containers that can represent it. WAV stays image-only;
@@ -773,61 +806,59 @@ class LegacyRenderCore:
         if embedded_output:
             if ext in ('.ogg', '.oga', '.opus'):
                 success, error = self._embed_ogg_waveform_artwork(
-                    audio_path, output_image_path, embedded_output,
-                    setting("width_val", "width_val"), setting("height_val", "height_val"), is_jpg,
+                    audio_path, embed_image_path, embedded_output,
+                    p.width, p.height, embed_is_jpg,
                 )
             elif ext in ('.aiff', '.aif'):
                 success, error = self._embed_aiff_waveform_artwork(
-                    audio_path, output_image_path, embedded_output, is_jpg,
+                    audio_path, embed_image_path, embedded_output, embed_is_jpg,
                 )
             else:
                 success, error = self._embed_waveform_artwork_with_ffmpeg(
-                    audio_path, output_image_path, embedded_output, v_codec,
+                    audio_path, embed_image_path, embedded_output, v_codec,
                 )
 
+            if embed_image_path != output_image_path:
+                try:
+                    os.remove(embed_image_path)
+                except OSError:
+                    pass
             if success:
-                self.root.after(0, lambda fn=os.path.basename(embedded_output): self.write_system_log(
-                    self.tr("✅ Embedded artwork in audio -> {filename}").format(filename=fn)
-                ))
+                self.write_system_log(
+                    self.tr("✅ Embedded artwork in audio -> {filename}").format(filename=os.path.basename(embedded_output))
+                )
                 if ext == '.aac':
-                    self.root.after(0, lambda fn=os.path.basename(embedded_output): self.write_system_log(
-                        self.tr("Raw AAC has no standard cover-art container; created an M4A file -> {filename}").format(filename=fn)
-                    ))
-                if not setting("keep_standalone_png", "keep_standalone_png"):
+                    self.write_system_log(
+                        self.tr("Raw AAC has no standard cover-art container; created an M4A file -> {filename}").format(filename=os.path.basename(embedded_output))
+                    )
+                if not p.keep_standalone_image:
                     try:
                         os.remove(output_image_path)
                     except OSError:
                         pass
             else:
                 # Never leave a zero-byte/broken *_with_art file. Keep the standalone image.
-                self.root.after(0, lambda fn=file_name, err=error: self.write_system_log(
+                self.write_system_log(
                     self.tr("❌ Could not embed artwork for '{filename}': {error}. The standalone image was kept.").format(
-                        filename=fn, error=err
+                        filename=file_name, error=error
                     )
-                ))
+                )
 
 
-    def execute_single_circular_waveform(self, audio_path, output_dir, cmap_engine, mode=None, render_size=None, output_image_path=None, preview_only=False, preview_settings=None):
+    def execute_single_circular_waveform(self, audio_path, output_dir, cmap_engine, p, mode=None, render_size=None, output_image_path=None, preview_only=False):
         """Render one selected circular visualization and optionally embed it as cover art."""
 
-        def setting(name, widget_name):
-            if preview_settings is not None:
-                return preview_settings[name]
-            value = getattr(self, widget_name)
-            # Most settings are Tk variables; color_nodes is already a Python list.
-            # Calling .get() on that list breaks every non-preview circular render.
-            return value.get() if callable(getattr(value, "get", None)) else value
-
         def log_ui(callback):
-            if preview_settings is None:
-                self.root.after(0, callback)
+            # Batch runs log immediately; preview renders stay silent.
+            if not preview_only:
+                callback()
 
         file_name = os.path.basename(audio_path)
         file_base, file_ext = os.path.splitext(file_name)
         ext = file_ext.lower()
-        is_jpg = setting("format", "format_menu") == "JPG" and not preview_only
-        image_ext = "jpg" if is_jpg else "png"
-        mode = mode or setting("circular_mode", "circular_mode")
+        is_jpg = p.output_format == "JPG" and not preview_only
+        image_ext = "png" if preview_only else image_extension(p.output_format)
+        mode = mode or p.circular_mode
         # Circular output artwork uses one consistent suffix for all modes.
         # The selected mode affects rendering, not output-file naming.
         suffix = "with_art"
@@ -852,26 +883,35 @@ class LegacyRenderCore:
         audio_samples = np.frombuffer(raw_bytes, dtype='<i2').astype(np.float32)
         raw_bytes = None  # float32 copy is all the renderers need
 
-        size_px = int(render_size) if render_size is not None else max(256, min(12000, int(self.circular_size.get())))
+        size_px = int(render_size) if render_size is not None else max(256, min(12000, int(p.circular_size)))
         if size_px < 1:
             raise ValueError("Invalid circular render size")
-        dpi = max(1, int(setting("target_dpi", "target_dpi")))
-        rotation = np.deg2rad(int(setting("circular_rotation", "circular_rotation")))
-        canvas_bg = 'none' if (setting("is_transparent", "is_transparent") and not is_jpg) else setting("bg_solid_color", "bg_solid_color")
+        dpi = max(1, int(p.dpi))
+        rotation = np.deg2rad(int(p.circular_rotation))
+        canvas_bg = 'none' if (p.transparent and not is_jpg) else p.background_color
+        background_array, background_error = build_background(p, size_px, size_px)
+        if background_error:
+            log_ui(lambda err=background_error: self.write_system_log(
+                self.tr("⚠️ Backdrop image could not be used ({error}); the backdrop color is used instead.").format(error=err)
+            ))
+        axes_bg = 'none' if background_array is not None else canvas_bg
         fig = None
+        embed_image_path, embed_is_jpg = output_image_path, is_jpg
         try:
             fig = plt.figure(figsize=(size_px / dpi, size_px / dpi), dpi=dpi, facecolor=canvas_bg)
+            if background_array is not None:
+                _draw_background(fig, background_array)
 
             # Colors are shared across all circular modes.
-            if setting("is_solid_color_mode", "is_solid_color_mode"):
+            if p.solid_color_mode:
                 color_map = None
-                solid_color = setting("color_nodes", "color_nodes")[0]
+                solid_color = p.color_nodes[0]
             else:
-                stops = setting("color_nodes", "color_nodes").copy()
-                if setting("reverse_color_map", "reverse_color_map"):
+                stops = list(p.color_nodes)
+                if p.reverse_color_map:
                     stops.reverse()
                 color_map = LinearSegmentedColormap.from_list('swarm_circular_grad', stops)
-                solid_color = setting("color_nodes", "color_nodes")[0]
+                solid_color = p.color_nodes[0]
 
             def draw_radial_arrow_spear(axis, angle, base_radius, outer_radius, color, bar_width):
                 """Draw one outward-facing Arrow-Spear for a polar visualizer."""
@@ -970,7 +1010,19 @@ class LegacyRenderCore:
                     facecolor=color, edgecolor='none', linewidth=0, antialiased=True,
                 )
 
-            if mode == "minimal":
+            if mode == CircularMode.SINUSOIDAL:
+                # Independent sinusoidal renderer (see sinusoidal.py); colours, canvas and
+                # output handling are shared with the other circular modes.
+                ax = fig.add_axes([0, 0, 1, 1])
+                ax.set_axis_off()
+                ax.set_facecolor(axes_bg)
+                draw_sinusoidal(
+                    ax, p.sinusoidal_circular, SinusoidalMode.CIRCULAR,
+                    levels=levels_from_samples(audio_samples), color_map=color_map,
+                    solid_color=solid_color, horizontal_gradient=(p.gradient_direction == Direction.HORIZONTAL),
+                    rotation=rotation,
+                )
+            elif mode == CircularMode.MINIMAL:
                 # Minimal mode is a true signed-sample waveform, drawn as a clean
                 # continuous line in Cartesian coordinates to support gradient colors.
                 ax = fig.add_axes([0, 0, 1, 1])
@@ -978,15 +1030,15 @@ class LegacyRenderCore:
                 ax.set_ylim(-1.0, 1.0)
                 ax.set_aspect('equal', adjustable='box')
                 ax.set_axis_off()
-                ax.set_facecolor(canvas_bg)
-                point_count = min(1200, max(360, int(setting("num_bars", "num_bars")) * 2))
+                ax.set_facecolor(axes_bg)
+                point_count = min(1200, max(360, int(p.bars) * 2))
                 sample_indexes = np.linspace(0, len(audio_samples) - 1, point_count, dtype=int)
                 signed_samples = audio_samples[sample_indexes].astype(np.float32)
                 sample_peak = float(np.max(np.abs(signed_samples))) if signed_samples.size else 0.0
                 if sample_peak > 0:
                     signed_samples = signed_samples / sample_peak
-                base_radius = float(setting("minimal_wave_base_radius", "minimal_wave_base_radius"))
-                amplitude = float(setting("minimal_wave_amplitude", "minimal_wave_amplitude"))
+                base_radius = float(p.minimal_wave_base_radius)
+                amplitude = float(p.minimal_wave_amplitude)
                 radii = np.clip(base_radius + signed_samples * amplitude, 0.08, 0.94)
                 angles = np.linspace(0, 2 * np.pi, point_count, endpoint=False) + rotation - np.pi / 2
                 points = np.column_stack((radii * np.cos(angles), radii * np.sin(angles)))
@@ -994,7 +1046,7 @@ class LegacyRenderCore:
                 segments = np.stack((points[:-1], points[1:]), axis=1)
                 if color_map is None:
                     segment_colors = [solid_color] * len(segments)
-                elif setting("gradient_direction", "gradient_direction") == "Horizontal":
+                elif p.gradient_direction == Direction.HORIZONTAL:
                     segment_colors = [color_map(i / max(1, len(segments) - 1)) for i in range(len(segments))]
                 else:
                     amplitude_values = np.clip((signed_samples + 1.0) / 2.0, 0.0, 1.0)
@@ -1002,22 +1054,22 @@ class LegacyRenderCore:
                     segment_colors.append(segment_colors[0])
                 collection = LineCollection(
                     segments, colors=segment_colors,
-                    linewidths=float(setting("minimal_wave_line_width", "minimal_wave_line_width")),
+                    linewidths=float(p.minimal_wave_line_width),
                     capstyle='round', joinstyle='round', antialiased=True,
                 )
                 ax.add_collection(collection)
             else:
                 ax = fig.add_axes([0, 0, 1, 1], projection='polar')
-                ax.set_facecolor(canvas_bg)
+                ax.set_facecolor(axes_bg)
                 ax.set_theta_offset(np.pi / 2)
                 ax.set_theta_direction(-1)
                 ax.set_ylim(0, 1.0)
                 ax.set_axis_off()
 
-                if mode == "spectrum":
+                if mode == CircularMode.SPECTRUM:
                     # Average short-window FFT magnitudes across the track to build
                     # a stable frequency profile rather than a single whole-file FFT.
-                    band_count = max(32, min(512, int(setting("radial_spectrum_bins", "radial_spectrum_bins"))))
+                    band_count = max(32, min(512, int(p.radial_spectrum_bins)))
                     frame_size = 2048
                     hop_size = 1024
                     if len(audio_samples) < frame_size:
@@ -1043,10 +1095,10 @@ class LegacyRenderCore:
                     max_magnitude = float(magnitudes.max()) if magnitudes.size else 0.0
                     normalized = magnitudes / max_magnitude if max_magnitude > 0 else np.zeros_like(magnitudes)
                     normalized = np.sqrt(normalized)
-                    sensitivity = float(setting("radial_spectrum_sensitivity", "radial_spectrum_sensitivity"))
-                    inner_radius = float(setting("radial_spectrum_inner_radius", "radial_spectrum_inner_radius"))
-                    inward = bool(setting("radial_spectrum_inward", "radial_spectrum_inward"))
-                    outward = bool(setting("radial_spectrum_outward", "radial_spectrum_outward"))
+                    sensitivity = float(p.radial_spectrum_sensitivity)
+                    inner_radius = float(p.radial_spectrum_inner_radius)
+                    inward = bool(p.radial_spectrum_inward)
+                    outward = bool(p.radial_spectrum_outward)
                     if not inward and not outward:
                         outward = True
                     combined_mode = inward and outward
@@ -1065,17 +1117,17 @@ class LegacyRenderCore:
                     bar_width = (2 * np.pi / count) * 0.72
                     if color_map is None:
                         colors = [solid_color] * count
-                    elif setting("gradient_direction", "gradient_direction") == "Horizontal":
+                    elif p.gradient_direction == Direction.HORIZONTAL:
                         colors = [color_map(i / max(1, count - 1)) for i in range(count)]
                     else:
                         colors = [color_map(float(value)) for value in normalized]
                     # Apply the same geometry selector used by Circular Waveform.
                     # Radial Spectrum changes the source data (FFT bands), not the
                     # available visual shapes.
-                    geom_type = setting("peak_geometry_shape", "peak_geometry_shape")
+                    geom_type = p.geometry
                     if inward:
                         tip_radii = np.maximum(0.0, inner_radius - heights)
-                        if geom_type == "Capsule":
+                        if geom_type == Geometry.CAPSULE:
                             for angle, tip_radius, color in zip(theta, tip_radii, colors):
                                 mean_radius = (
                                     inner_radius + (inner_radius - tip_radius) / 2.0
@@ -1085,7 +1137,7 @@ class LegacyRenderCore:
                                 width_pt = width_px * 72.0 / dpi
                                 ax.plot([angle, angle], [tip_radius, inner_radius], color=color,
                                         linewidth=width_pt, solid_capstyle='round', antialiased=True, clip_on=True)
-                        elif geom_type == "Lollipop":
+                        elif geom_type == Geometry.LOLLIPOP:
                             for angle, tip_radius, color in zip(theta, tip_radii, colors):
                                 mean_radius = (inner_radius + tip_radius) / 2.0
                                 stem_radius = inner_radius if combined_mode else mean_radius
@@ -1098,13 +1150,13 @@ class LegacyRenderCore:
                                 ax.plot([angle], [tip_radius], marker='o', linestyle='None', markersize=dot_pt,
                                         markerfacecolor=color, markeredgecolor=color, markeredgewidth=0,
                                         antialiased=True, clip_on=True)
-                        elif geom_type == "ArrowSpear":
+                        elif geom_type == Geometry.ARROW_SPEAR:
                             for angle, tip_radius, color in zip(theta, tip_radii, colors):
                                 draw_radial_arrow_spear_inward(
                                     ax, angle, inner_radius, tip_radius, color, bar_width,
                                     match_outward_stem_width=combined_mode,
                                 )
-                        elif geom_type == "Spike":
+                        elif geom_type == Geometry.SPIKE:
                             half_width = bar_width / 2.0
                             for angle, tip_radius, color in zip(theta, tip_radii, colors):
                                 join_radius = inner_radius + seam_overlap if combined_mode else inner_radius
@@ -1118,16 +1170,16 @@ class LegacyRenderCore:
                                 color=colors, edgecolor='none', align='center', linewidth=0,
                             )
                     if outward:
-                        geom_type = setting("peak_geometry_shape", "peak_geometry_shape")
+                        geom_type = p.geometry
                         outer_radii = inner_radius + heights
-                        if geom_type == "Capsule":
+                        if geom_type == Geometry.CAPSULE:
                             for angle, outer_radius, color in zip(theta, outer_radii, colors):
                                 mean_radius = (inner_radius + outer_radius) / 2.0
                                 width_px = max(1.0, bar_width * mean_radius * size_px * 0.5 * 0.82)
                                 width_pt = width_px * 72.0 / dpi
                                 ax.plot([angle, angle], [inner_radius, outer_radius], color=color,
                                         linewidth=width_pt, solid_capstyle='round', antialiased=True, clip_on=True)
-                        elif geom_type == "Lollipop":
+                        elif geom_type == Geometry.LOLLIPOP:
                             for angle, outer_radius, color in zip(theta, outer_radii, colors):
                                 stem_px = max(1.0, bar_width * inner_radius * size_px * 0.5 * 0.18)
                                 stem_pt = stem_px * 72.0 / dpi
@@ -1138,12 +1190,12 @@ class LegacyRenderCore:
                                 ax.plot([angle], [outer_radius], marker='o', linestyle='None', markersize=dot_pt,
                                         markerfacecolor=color, markeredgecolor=color, markeredgewidth=0,
                                         antialiased=True, clip_on=True)
-                        elif geom_type == "ArrowSpear":
+                        elif geom_type == Geometry.ARROW_SPEAR:
                             for angle, outer_radius, color in zip(theta, outer_radii, colors):
                                 draw_radial_arrow_spear(
                                     ax, angle, inner_radius, outer_radius, color, bar_width
                                 )
-                        elif geom_type == "Spike":
+                        elif geom_type == Geometry.SPIKE:
                             half_width = bar_width / 2.0
                             for angle, outer_radius, color in zip(theta, outer_radii, colors):
                                 ax.fill([angle - half_width, angle, angle + half_width],
@@ -1156,7 +1208,7 @@ class LegacyRenderCore:
                             )
                 else:
                     # Existing circular amplitude waveform; preserve its geometry setting.
-                    bars = max(40, int(setting("num_bars", "num_bars")))
+                    bars = max(40, int(p.bars))
                     chunks = np.array_split(audio_samples, min(bars, len(audio_samples)))
                     peaks = np.array([np.max(np.abs(chunk)) if len(chunk) else 0 for chunk in chunks], dtype=np.float32)
                     peak_max = float(peaks.max()) if peaks.size and peaks.max() > 0 else 1.0
@@ -1165,9 +1217,9 @@ class LegacyRenderCore:
                     count = len(normalized)
                     theta = np.linspace(0, 2 * np.pi, count, endpoint=False) + rotation
                     bar_width = (2 * np.pi / count) * 0.78
-                    inner_radius = float(setting("circular_inner_radius", "circular_inner_radius"))
-                    inward = bool(setting("circular_inward", "circular_inward"))
-                    outward = bool(setting("circular_outward", "circular_outward"))
+                    inner_radius = float(p.circular_inner_radius)
+                    inward = bool(p.circular_inward)
+                    outward = bool(p.circular_outward)
                     if not inward and not outward:
                         outward = True
                     combined_mode = inward and outward
@@ -1182,14 +1234,14 @@ class LegacyRenderCore:
                         heights = normalized * min(0.92 - inner_radius, 0.45)
                     if color_map is None:
                         colors = [solid_color] * count
-                    elif setting("gradient_direction", "gradient_direction") == "Horizontal":
+                    elif p.gradient_direction == Direction.HORIZONTAL:
                         colors = [color_map(i / max(1, count - 1)) for i in range(count)]
                     else:
                         colors = [color_map(float(value)) for value in normalized]
-                    geom_type = setting("peak_geometry_shape", "peak_geometry_shape")
+                    geom_type = p.geometry
                     if inward:
                         tip_radii = np.maximum(0.0, inner_radius - heights)
-                        if geom_type == "Capsule":
+                        if geom_type == Geometry.CAPSULE:
                             for angle, tip_radius, color in zip(theta, tip_radii, colors):
                                 mean_radius = (
                                     inner_radius + (inner_radius - tip_radius) / 2.0
@@ -1199,7 +1251,7 @@ class LegacyRenderCore:
                                 width_pt = width_px * 72.0 / dpi
                                 ax.plot([angle, angle], [tip_radius, inner_radius], color=color,
                                         linewidth=width_pt, solid_capstyle='round', antialiased=True, clip_on=True)
-                        elif geom_type == "Lollipop":
+                        elif geom_type == Geometry.LOLLIPOP:
                             for angle, tip_radius, color in zip(theta, tip_radii, colors):
                                 mean_radius = (inner_radius + tip_radius) / 2.0
                                 stem_radius = inner_radius if combined_mode else mean_radius
@@ -1212,13 +1264,13 @@ class LegacyRenderCore:
                                 ax.plot([angle], [tip_radius], marker='o', linestyle='None', markersize=dot_pt,
                                         markerfacecolor=color, markeredgecolor=color, markeredgewidth=0,
                                         antialiased=True, clip_on=True)
-                        elif geom_type == "ArrowSpear":
+                        elif geom_type == Geometry.ARROW_SPEAR:
                             for angle, tip_radius, color in zip(theta, tip_radii, colors):
                                 draw_radial_arrow_spear_inward(
                                     ax, angle, inner_radius, tip_radius, color, bar_width,
                                     match_outward_stem_width=combined_mode,
                                 )
-                        elif geom_type == "Spike":
+                        elif geom_type == Geometry.SPIKE:
                             half_width = bar_width / 2.0
                             for angle, tip_radius, color in zip(theta, tip_radii, colors):
                                 join_radius = inner_radius + seam_overlap if combined_mode else inner_radius
@@ -1230,16 +1282,16 @@ class LegacyRenderCore:
                             ax.bar(theta, inward_bar_heights, width=bar_width, bottom=tip_radii,
                                    color=colors, edgecolor='none', align='center', linewidth=0)
                     if outward:
-                        geom_type = setting("peak_geometry_shape", "peak_geometry_shape")
+                        geom_type = p.geometry
                         outer_radii = inner_radius + heights
-                        if geom_type == "Capsule":
+                        if geom_type == Geometry.CAPSULE:
                             for angle, outer_radius, color in zip(theta, outer_radii, colors):
                                 mean_radius = (inner_radius + outer_radius) / 2.0
                                 width_px = max(1.0, bar_width * mean_radius * size_px * 0.5 * 0.82)
                                 width_pt = width_px * 72.0 / dpi
                                 ax.plot([angle, angle], [inner_radius, outer_radius], color=color,
                                         linewidth=width_pt, solid_capstyle='round', antialiased=True, clip_on=True)
-                        elif geom_type == "Lollipop":
+                        elif geom_type == Geometry.LOLLIPOP:
                             for angle, outer_radius, color in zip(theta, outer_radii, colors):
                                 stem_px = max(1.0, bar_width * inner_radius * size_px * 0.5 * 0.18)
                                 stem_pt = stem_px * 72.0 / dpi
@@ -1250,12 +1302,12 @@ class LegacyRenderCore:
                                 ax.plot([angle], [outer_radius], marker='o', linestyle='None', markersize=dot_pt,
                                         markerfacecolor=color, markeredgecolor=color, markeredgewidth=0,
                                         antialiased=True, clip_on=True)
-                        elif geom_type == "ArrowSpear":
+                        elif geom_type == Geometry.ARROW_SPEAR:
                             for angle, outer_radius, color in zip(theta, outer_radii, colors):
                                 draw_radial_arrow_spear(
                                     ax, angle, inner_radius, outer_radius, color, bar_width
                                 )
-                        elif geom_type == "Spike":
+                        elif geom_type == Geometry.SPIKE:
                             half_width = bar_width / 2.0
                             for angle, outer_radius, color in zip(theta, outer_radii, colors):
                                 ax.fill([angle - half_width, angle, angle + half_width],
@@ -1266,9 +1318,15 @@ class LegacyRenderCore:
                                    color=colors, edgecolor='none', align='center', linewidth=0)
             fig.savefig(
                 output_image_path, dpi=dpi, format=image_ext,
-                facecolor=canvas_bg, transparent=(setting("is_transparent", "is_transparent") and not is_jpg),
+                facecolor=canvas_bg, transparent=(p.transparent and not is_jpg),
                 pad_inches=0,
             )
+            if (not preview_only and not p.generate_image_only and _EMBED_EXT.get(ext)
+                    and p.output_format not in EMBEDDABLE_FORMATS):
+                embed_image_path = os.path.join(output_dir, f".{file_base}_embed.png")
+                embed_is_jpg = False
+                fig.savefig(embed_image_path, dpi=dpi, format="png", facecolor=canvas_bg,
+                            transparent=p.transparent, pad_inches=0)
         except Exception as exc:
             log_ui( lambda fn=file_name, err=str(exc): self.write_system_log(
                 self.tr("❌ Circular waveform failed for '{filename}': {error}").format(filename=fn, error=err)
@@ -1291,13 +1349,13 @@ class LegacyRenderCore:
 
         # Image-only mode deliberately stops after rendering and never invokes
         # Mutagen or FFmpeg artwork embedding.
-        if setting("generate_image_only", "generate_image_only"):
+        if p.generate_image_only:
             return True
 
         # Use the same verified, container-specific artwork embedding helpers as
         # Sound Wave Maker. WAV remains image-only; raw AAC is packaged as M4A,
         # because the raw AAC/ADTS stream has no standard cover-art container.
-        video_codec = "mjpeg" if is_jpg else "png"
+        video_codec = "mjpeg" if embed_is_jpg else "png"
         embedded_extension = _EMBED_EXT.get(ext)
         embedded_output = (os.path.join(output_dir, f"{file_base}_with_art{embedded_extension}")
                            if embedded_extension else None)
@@ -1305,38 +1363,43 @@ class LegacyRenderCore:
         if embedded_output:
             if ext in ('.ogg', '.oga', '.opus'):
                 success, error = self._embed_ogg_waveform_artwork(
-                    audio_path, output_image_path, embedded_output,
-                    size_px, size_px, is_jpg,
+                    audio_path, embed_image_path, embedded_output,
+                    size_px, size_px, embed_is_jpg,
                 )
             elif ext in ('.aiff', '.aif'):
                 success, error = self._embed_aiff_waveform_artwork(
-                    audio_path, output_image_path, embedded_output, is_jpg,
+                    audio_path, embed_image_path, embedded_output, embed_is_jpg,
                 )
             else:
                 success, error = self._embed_waveform_artwork_with_ffmpeg(
-                    audio_path, output_image_path, embedded_output, video_codec,
+                    audio_path, embed_image_path, embedded_output, video_codec,
                 )
 
+            if embed_image_path != output_image_path:
+                try:
+                    os.remove(embed_image_path)
+                except OSError:
+                    pass
             if success:
-                self.root.after(0, lambda fn=os.path.basename(embedded_output): self.write_system_log(
-                    self.tr("✅ Embedded artwork in audio -> {filename}").format(filename=fn)
-                ))
+                self.write_system_log(
+                    self.tr("✅ Embedded artwork in audio -> {filename}").format(filename=os.path.basename(embedded_output))
+                )
                 if ext == '.aac':
-                    self.root.after(0, lambda fn=os.path.basename(embedded_output): self.write_system_log(
-                        self.tr("Raw AAC has no standard cover-art container; created an M4A file -> {filename}").format(filename=fn)
-                    ))
+                    self.write_system_log(
+                        self.tr("Raw AAC has no standard cover-art container; created an M4A file -> {filename}").format(filename=os.path.basename(embedded_output))
+                    )
                 # WAV cannot carry portable embedded cover artwork, so its
                 # standalone image must always be retained. For other formats,
                 # remove it only when the user opted not to keep standalone images.
-                if ext != '.wav' and not setting("keep_standalone_png", "keep_standalone_png"):
+                if ext != '.wav' and not p.keep_standalone_image:
                     try:
                         os.remove(output_image_path)
                     except OSError:
                         pass
             else:
-                self.root.after(0, lambda fn=file_name, err=error: self.write_system_log(
+                self.write_system_log(
                     self.tr("❌ Could not embed artwork for '{filename}': {error}. The standalone image was kept.").format(
-                        filename=fn, error=err
+                        filename=file_name, error=error
                     )
-                ))
+                )
         return True

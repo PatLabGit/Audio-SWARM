@@ -2,27 +2,33 @@
 """Audio-SWARM desktop application entry point."""
 from __future__ import annotations
 import os
-import json
 import queue
 import threading
 import traceback
 import tkinter as tk
+from app.core.options import BackdropFit, CircularMode, Direction, Geometry
 from app.gui.localization import LocalizationMixin
 from app.gui.help_about import HelpAboutMixin
-from app.localization_tool.translation_editor import TranslationEditorMixin
+from app.gui.translation_editor import TranslationEditorMixin
 from app.gui.components import ComponentsMixin
 from app.gui.main_window import MainWindowMixin
+from app.gui.theme import THEME_NAMES
 from app.gui.sound_tab import SoundTabMixin
 from app.gui.circular_tab import CircularTabMixin
+from app.gui.sinusoidal_tab import SinusoidalTabMixin
 from app.gui.artwork_tab import ArtworkTabMixin
 from app.gui.processing import ProcessingMixin
+from app.core.i18n import Translator
+from app.core.paths import AppPaths
 from app.core.process import ffmpeg_executable
+from app.core.settings import SettingsStore
+from app.core.userdirs import music_directory
 
 from app.gui.video_tab import VideoPosterTab
 
 
 class AudioSWARMApp(LocalizationMixin, HelpAboutMixin, TranslationEditorMixin, ComponentsMixin, MainWindowMixin,
-                    SoundTabMixin, CircularTabMixin, ArtworkTabMixin, VideoPosterTab, ProcessingMixin):
+                    SoundTabMixin, CircularTabMixin, SinusoidalTabMixin, ArtworkTabMixin, VideoPosterTab, ProcessingMixin):
     # Ensure this variable name is correct and no duplicate assignments happen here:
     DROP_AUDIO_EXTENSIONS = (".mp3", ".ogg", ".oga", ".opus", ".wav", ".flac", ".m4a", ".aac", ".aiff", ".aif")
 
@@ -30,7 +36,8 @@ class AudioSWARMApp(LocalizationMixin, HelpAboutMixin, TranslationEditorMixin, C
         self.root = root
         # Expose Tk's native Tcl list parser for safe drag-and-drop path parsing.
         self.tk = root.tk
-        self.app_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        paths = AppPaths.from_app_dir()
+        self.app_dir = paths.app_dir
         # Preview assets are selected by the physical screen resolution. Images are
         # displayed at native size; no runtime resizing or resampling is performed.
         try:
@@ -46,16 +53,17 @@ class AudioSWARMApp(LocalizationMixin, HelpAboutMixin, TranslationEditorMixin, C
         self.sound_preview_failure_label = None
         self.sound_preview_active = False
         self.selection_preview_mode = "stems"
-        self.language_dir = os.path.join(self.app_dir, "languages")
-        self.help_dir = os.path.join(self.app_dir, "help")
-        self.about_dir = os.path.join(self.app_dir, "about")
-        self.settings_path = os.path.join(self.app_dir, "settings.json")
+        self.language_dir = paths.language_dir
+        self.help_dir = paths.help_dir
+        self.about_dir = paths.about_dir
+        self.settings_path = paths.settings_path
+        # Catalog and settings logic lives in app.core; the GUI only holds the instances.
+        self.settings_store = SettingsStore(self.settings_path)
+        self.i18n = Translator(self.language_dir)
         self.available_languages = self.discover_languages()
-        self.language_code = self.read_saved_language()
-        self.theme_name = self.read_saved_theme()
-        self.recent_colors = self.read_recent_colors()
-        self.translations = {}
-        self.load_language(self.language_code)
+        self.theme_name = self.settings_store.theme(THEME_NAMES)
+        self.recent_colors = self.settings_store.recent_colors()
+        self.load_language(self.settings_store.language(self.available_languages))
         self.root.title(self.tr("Audio-SWARM — Audio Waveform & Artwork Studio"))
         self._restore_window_settings()
         self.root.configure(bg=self.get_theme_palette()["base"])
@@ -65,9 +73,8 @@ class AudioSWARMApp(LocalizationMixin, HelpAboutMixin, TranslationEditorMixin, C
         # -------------------------------------------------------------
         # Default to the user's Music folder (or home) instead of the working
         # directory, which is SWARM's own install folder when launched via a launcher.
-        home_dir = os.path.expanduser("~")
-        music_dir = os.path.join(home_dir, "Music")
-        self.source_folder = tk.StringVar(value=music_dir if os.path.isdir(music_dir) else home_dir)
+        # music_directory() asks the OS, so localised names ("Musik", "Música"...) work too.
+        self.source_folder = tk.StringVar(value=music_directory())
 
         # Tab 1 State Variables
         self.width_val = tk.IntVar(value=1920)
@@ -81,13 +88,22 @@ class AudioSWARMApp(LocalizationMixin, HelpAboutMixin, TranslationEditorMixin, C
         # True after the user explicitly chooses a backdrop color. Until then,
         # the enabled backdrop button uses the muted active-sub-tab color.
         self.bg_solid_color_selected = False
+        # Optional picture drawn behind the waveform (empty = none); works with every format.
+        self.bg_image_path = ""
+        self.bg_image_size = None              # (width, height) of that picture, for the tile readout
+        self.background_fit = tk.StringVar(value=BackdropFit.FILL)
+        self.tile_columns = tk.IntVar(value=8)
+        self.tile_spacing = tk.IntVar(value=0)
+        self.tile_opacity = tk.IntVar(value=100)
+        self.tile_exact = tk.BooleanVar(value=True)
+        self._tile_traces_added = False
         self.keep_standalone_png = tk.BooleanVar(value=True)
-        self.generate_image_only = tk.BooleanVar(value=self.read_saved_image_only())
-        self.gradient_direction = tk.StringVar(value="Horizontal")
-        self.peak_geometry_shape = tk.StringVar(value="Rectangle")
+        self.generate_image_only = tk.BooleanVar(value=self.settings_store.generate_image_only())
+        self.gradient_direction = tk.StringVar(value=Direction.HORIZONTAL)
+        self.peak_geometry_shape = tk.StringVar(value=Geometry.RECTANGLE)
 
         # Gradient State Control Setup (Dynamic Node Storage Array)
-        save_gradient, self.color_nodes, reverse_colors = self.read_saved_gradient_settings()
+        save_gradient, self.color_nodes, reverse_colors = self.settings_store.gradient()
         self.save_gradient_setting = tk.BooleanVar(value=save_gradient)
         self.is_solid_color_mode = tk.BooleanVar(value=False)
         self.reverse_color_map = tk.BooleanVar(value=reverse_colors)
@@ -101,7 +117,7 @@ class AudioSWARMApp(LocalizationMixin, HelpAboutMixin, TranslationEditorMixin, C
         # Circular waveform tab state. Shared colors, output format, transparency,
         # backdrop color, DPI, and standalone-image preference reuse existing controls.
         self.circular_size = tk.IntVar(value=2000)
-        self.circular_mode = tk.StringVar(value="waveform")
+        self.circular_mode = tk.StringVar(value=CircularMode.WAVEFORM)
         self.circular_inner_radius = tk.DoubleVar(value=0.38)
         self.circular_inward = tk.BooleanVar(value=False)
         self.circular_outward = tk.BooleanVar(value=True)
@@ -153,15 +169,7 @@ class AudioSWARMApp(LocalizationMixin, HelpAboutMixin, TranslationEditorMixin, C
 
     def _restore_window_settings(self):
         """Restore saved window geometry/state, with a simple first-launch default."""
-        geometry = "1280x720"
-        state = "normal"
-        try:
-            with open(self.settings_path, "r", encoding="utf-8") as f:
-                settings = json.load(f)
-            geometry = settings.get("window_geometry", geometry)
-            state = settings.get("window_state", state)
-        except (OSError, json.JSONDecodeError, TypeError):
-            pass
+        geometry, state = self.settings_store.window()
         self.root.geometry(geometry)
         if state == "zoomed":
             try:
@@ -174,20 +182,10 @@ class AudioSWARMApp(LocalizationMixin, HelpAboutMixin, TranslationEditorMixin, C
 
     def _save_window_settings_and_close(self):
         """Save window settings without replacing the rest of settings.json."""
-        try:
-            try:
-                with open(self.settings_path, "r", encoding="utf-8") as f:
-                    settings = json.load(f)
-                if not isinstance(settings, dict):
-                    settings = {}
-            except (OSError, json.JSONDecodeError):
-                settings = {}
-            settings["window_geometry"] = self.root.geometry()
-            settings["window_state"] = self.root.state()
-            with open(self.settings_path, "w", encoding="utf-8") as f:
-                json.dump(settings, f, indent=4, ensure_ascii=False)
-        except OSError:
-            pass
+        self.settings_store.update(
+            {"window_geometry": self.root.geometry(), "window_state": self.root.state()},
+            quiet=True,
+        )
         self.on_application_close()
 
     # -- thread-safe UI plumbing -------------------------------------------------

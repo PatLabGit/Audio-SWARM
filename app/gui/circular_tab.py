@@ -7,6 +7,8 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 
+from app.core.options import CIRCULAR_MODES, CircularMode
+
 class CircularTabMixin:
     def build_circular_tab_interface(self):
         """Build compact circular visualizer tabs with shared output controls."""
@@ -62,6 +64,8 @@ class CircularTabMixin:
         self.circular_subnotebook.add(waveform_tab, text=self.tr("Mode: Circular Waveform"))
         self.circular_subnotebook.add(spectrum_tab, text=self.tr("Mode: Radial Spectrum"))
         self.circular_subnotebook.add(minimal_tab, text=self.tr("Mode: Minimal Circular Waveform"))
+        sinusoidal_tab = tk.Frame(self.circular_subnotebook, bg=page_bg)
+        self.circular_subnotebook.add(sinusoidal_tab, text=self.tr("Mode: Sinusoidal Wave"))
 
         panel_text_color = self.get_theme_palette()["text"]
         waveform_panel = tk.LabelFrame(waveform_tab, text=self.tr("Circular Waveform Settings"), bg=panel_bg, fg=panel_text_color, padx=10, pady=6, bd=0, relief="flat", highlightthickness=0)
@@ -73,11 +77,11 @@ class CircularTabMixin:
         self.circular_radius_slider.grid(row=0, column=1, sticky="ew", padx=10, pady=2)
         direction_frame = tk.Frame(waveform_panel, bg=panel_bg)
         direction_frame.grid(row=1, column=0, columnspan=2, sticky="w", pady=(3, 0))
-        tk.Checkbutton(direction_frame, text=self.tr("Outward"), variable=self.circular_outward, command=lambda: self.ensure_circular_direction_selected("waveform", "outward"), bg=panel_bg, fg="#ffffff", activebackground="#404040", activeforeground="white", selectcolor="#2d2d30").pack(side="left")
+        tk.Checkbutton(direction_frame, text=self.tr("Outward"), variable=self.circular_outward, command=lambda: self.ensure_circular_direction_selected(CircularMode.WAVEFORM, "outward"), bg=panel_bg, fg="#ffffff", activebackground="#404040", activeforeground="white", selectcolor="#2d2d30").pack(side="left")
         tk.Label(direction_frame, text="|", bg=panel_bg, fg="#a0a0a0").pack(side="left", padx=7)
-        tk.Checkbutton(direction_frame, text=self.tr("Inward"), variable=self.circular_inward, command=lambda: self.ensure_circular_direction_selected("waveform", "inward"), bg=panel_bg, fg="#ffffff", activebackground="#404040", activeforeground="white", selectcolor="#2d2d30").pack(side="left")
+        tk.Checkbutton(direction_frame, text=self.tr("Inward"), variable=self.circular_inward, command=lambda: self.ensure_circular_direction_selected(CircularMode.WAVEFORM, "inward"), bg=panel_bg, fg="#ffffff", activebackground="#404040", activeforeground="white", selectcolor="#2d2d30").pack(side="left")
         tk.Label(waveform_panel, text=self.tr("Waveform geometry uses the selection in the Sound Wave Maker tab."), bg=panel_bg, fg="#bdbdbd", anchor="w", wraplength=850).grid(row=2, column=0, columnspan=2, sticky="ew", padx=2, pady=(3, 0))
-        self.circular_mode_panels["waveform"] = waveform_panel
+        self.circular_mode_panels[CircularMode.WAVEFORM] = waveform_panel
 
         spectrum_panel = tk.LabelFrame(spectrum_tab, text=self.tr("Radial Spectrum Settings"), bg=panel_bg, fg=panel_text_color, padx=10, pady=6, bd=0, relief="flat", highlightthickness=0)
         # Expand the gray over the blue in radial spectrum tab
@@ -94,10 +98,10 @@ class CircularTabMixin:
         self.radial_spectrum_sensitivity_slider.grid(row=2, column=1, sticky="ew", padx=10, pady=2)
         direction_frame = tk.Frame(spectrum_panel, bg=panel_bg)
         direction_frame.grid(row=3, column=0, columnspan=2, sticky="w", pady=(3, 0))
-        tk.Checkbutton(direction_frame, text=self.tr("Outward"), variable=self.radial_spectrum_outward, command=lambda: self.ensure_circular_direction_selected("spectrum", "outward"), bg=panel_bg, fg="#ffffff", activebackground="#404040", activeforeground="white", selectcolor="#2d2d30").pack(side="left")
+        tk.Checkbutton(direction_frame, text=self.tr("Outward"), variable=self.radial_spectrum_outward, command=lambda: self.ensure_circular_direction_selected(CircularMode.SPECTRUM, "outward"), bg=panel_bg, fg="#ffffff", activebackground="#404040", activeforeground="white", selectcolor="#2d2d30").pack(side="left")
         tk.Label(direction_frame, text="|", bg=panel_bg, fg="#a0a0a0").pack(side="left", padx=7)
-        tk.Checkbutton(direction_frame, text=self.tr("Inward"), variable=self.radial_spectrum_inward, command=lambda: self.ensure_circular_direction_selected("spectrum", "inward"), bg=panel_bg, fg="#ffffff", activebackground="#404040", activeforeground="white", selectcolor="#2d2d30").pack(side="left")
-        self.circular_mode_panels["spectrum"] = spectrum_panel
+        tk.Checkbutton(direction_frame, text=self.tr("Inward"), variable=self.radial_spectrum_inward, command=lambda: self.ensure_circular_direction_selected(CircularMode.SPECTRUM, "inward"), bg=panel_bg, fg="#ffffff", activebackground="#404040", activeforeground="white", selectcolor="#2d2d30").pack(side="left")
+        self.circular_mode_panels[CircularMode.SPECTRUM] = spectrum_panel
 
         minimal_panel = tk.LabelFrame(minimal_tab, text=self.tr("Minimal Circular Waveform Settings"), bg=panel_bg, fg=panel_text_color, padx=10, pady=6, bd=0, relief="flat", highlightthickness=0)
         # Expand the gray over the blue in minimal circular tab
@@ -112,11 +116,16 @@ class CircularTabMixin:
         tk.Label(minimal_panel, text=self.tr("Line Width:"), bg=panel_bg, fg="#ffffff").grid(row=2, column=0, sticky="w", pady=2)
         self.minimal_wave_line_width_slider = tk.Scale(minimal_panel, from_=0.5, to=16.0, resolution=0.5, orient="horizontal", variable=self.minimal_wave_line_width, bg=panel_bg, fg="#ffffff", highlightthickness=0, length=520)
         self.minimal_wave_line_width_slider.grid(row=2, column=1, sticky="ew", padx=10, pady=2)
-        self.circular_mode_panels["minimal"] = minimal_panel
+        self.circular_mode_panels[CircularMode.MINIMAL] = minimal_panel
+
+        sinusoidal_panel = tk.LabelFrame(sinusoidal_tab, text=self.tr("Sinusoidal Wave Settings"), bg=panel_bg, fg=panel_text_color, padx=10, pady=6, bd=0, relief="flat", highlightthickness=0)
+        sinusoidal_panel.pack(fill="both", expand=True, padx=8, pady=6)
+        self.build_sinusoidal_controls(sinusoidal_panel, "circular", panel_bg)
+        self.circular_mode_panels[CircularMode.SINUSOIDAL] = sinusoidal_panel
 
         def mode_tab_changed(_event=None):
             selected_tab = self.circular_subnotebook.index(self.circular_subnotebook.select())
-            self.circular_mode.set(("waveform", "spectrum", "minimal")[selected_tab])
+            self.circular_mode.set(CIRCULAR_MODES[selected_tab])
             self.update_circular_mode_controls()
         self.circular_subnotebook.bind("<<NotebookTabChanged>>", mode_tab_changed)
 
@@ -138,7 +147,7 @@ class CircularTabMixin:
 
     def _circular_preview_placeholder_path(self, mode=None):
         mode = mode or self.circular_mode.get()
-        name = {"waveform": "circular-waveform.png", "spectrum": "circular-radial.png", "minimal": "circular-minimal.png"}.get(mode, "circular-waveform.png")
+        name = {CircularMode.WAVEFORM: "circular-waveform.png", CircularMode.SPECTRUM: "circular-radial.png", CircularMode.MINIMAL: "circular-minimal.png"}.get(mode, "circular-waveform.png")
         return os.path.join(self.app_dir, "img", self.preview_prefix + name)
 
     def _show_circular_preview_photo(self, image, image_path=None):
@@ -296,7 +305,7 @@ class CircularTabMixin:
 
     def ensure_circular_direction_selected(self, mode, clicked_direction=None):
         """Keep one direction enabled; clicking the sole selected box switches direction."""
-        if mode == "waveform":
+        if mode == CircularMode.WAVEFORM:
             inward_var = self.circular_inward
             outward_var = self.circular_outward
         else:
@@ -324,7 +333,10 @@ class CircularTabMixin:
         state = "normal" if enabled else "disabled"
         for child in parent.winfo_children():
             try:
-                child.configure(state=state)
+                if isinstance(child, ttk.Combobox):
+                    child.configure(state="readonly" if enabled else "disabled")
+                else:
+                    child.configure(state=state)
             except tk.TclError:
                 try:
                     child.state(["!disabled"] if enabled else ["disabled"])

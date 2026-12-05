@@ -1,6 +1,5 @@
 """Threaded processing commands wired to the pure-Python core engine."""
 from __future__ import annotations
-import re
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -8,7 +7,10 @@ from pathlib import Path
 from app.core.artwork import prepare_artwork
 from app.core.files import IMAGE_EXTENSIONS, discover_audio
 from app.core.models import ArtworkSettings, WaveformSettings
+from app.core.options import EMBEDDABLE_FORMATS, OutputFormat, normalize_direction
+from app.core.progress import ProgressKind, parse_progress
 from app.core.video import SUPPORTED_VIDEO_SUFFIXES, embed_video_artwork
+from app.gui.constants import JOB_ARTWORK, JOB_CIRCULAR, JOB_WAVEFORM
 
 
 class ProcessingMixin:
@@ -25,6 +27,10 @@ class ProcessingMixin:
         JPEG cannot hold alpha, so transparency only applies to PNG output.
         """
         output_format = str(self.format_menu.get()).strip().upper()
+        # Bulk-linker artwork is embedded in audio, so it only supports PNG/JPG; other
+        # waveform formats (WebP, SVG, PDF) map to PNG here.
+        if output_format not in EMBEDDABLE_FORMATS:
+            output_format = OutputFormat.PNG
         transparency_enabled = bool(self.is_transparent.get())
         background = self.bg_solid_color
         background = str(background.get() if hasattr(background, "get") else background).strip()
@@ -48,10 +54,13 @@ class ProcessingMixin:
             transparent=bool(self.is_transparent.get()), background_color=self.bg_solid_color,
             solid_color_mode=bool(self.is_solid_color_mode.get()), solid_color=stops[0],
             gradient_stops=stops, reverse_gradient=bool(self.reverse_color_map.get()),
-            geometry=self.peak_geometry_shape.get(), gradient_direction=self.gradient_direction.get().lower(),
+            geometry=self.peak_geometry_shape.get(), gradient_direction=normalize_direction(self.gradient_direction.get()),
             slices=max(1, int(self.slices_val.get())),
             keep_standalone_image=bool(self.keep_standalone_png.get()),
             generate_image_only=bool(self.generate_image_only.get()),
+            background_image=self.bg_image_path or None,
+            extra=self.sinusoidal_linear_extra(),
+            **self.backdrop_tile_options(),
         )
 
     def _build_circular_settings(self, preview_size=None, preview=False):
@@ -71,6 +80,7 @@ class ProcessingMixin:
             "minimal_wave_line_width": float(self.minimal_wave_line_width.get()),
             "circular_rotation": int(self.circular_rotation.get()),
             "peak_geometry_shape": self.peak_geometry_shape.get(),
+            **self.sinusoidal_circular_extra(),
         }
         return replace(base, extra=extra, keep_standalone_image=bool(self.keep_standalone_png.get()))
 
@@ -78,25 +88,20 @@ class ProcessingMixin:
         def update():
             if not hasattr(self, "progress_bar") or not hasattr(self, "status_label"):
                 return
-            match = re.match(r"(\d+)/(\d+):\s*(.*)", message)
-            if match:
-                index, batch_total, detail = int(match.group(1)), int(match.group(2)), match.group(3)
-                self.progress_bar.configure(maximum=max(1, batch_total), value=current)
-                if detail.startswith("Merging Pair ") and " 🔗 " in detail:
-                    pair = detail[len("Merging Pair "):]
-                    audio_name, image_name = pair.split(" 🔗 ", 1)
+            info = parse_progress(message)
+            if info is not None:
+                self.progress_bar.configure(maximum=max(1, info.total), value=current)
+                if info.kind == ProgressKind.MERGE:
                     label = self.tr("🔄 Merging Pair ({current}/{total}): {audio} 🔗 {image}").format(
-                        current=index, total=batch_total, audio=audio_name, image=image_name
+                        current=info.index, total=info.total, audio=info.name, image=info.partner
                     )
-                elif detail.startswith("Circular: Rendering "):
-                    filename = detail[len("Circular: Rendering "):]
+                elif info.kind == ProgressKind.CIRCULAR:
                     label = self.tr("🔵 Circular waveform ({current}/{total}): {filename}").format(
-                        current=index, total=batch_total, filename=filename
+                        current=info.index, total=info.total, filename=info.name
                     )
-                elif detail.startswith("Rendering "):
-                    filename = detail[len("Rendering "):]
+                elif info.kind == ProgressKind.RENDER:
                     label = self.tr("⏳ Processing Track ({current}/{total}): {filename}").format(
-                        current=index, total=batch_total, filename=filename
+                        current=info.index, total=info.total, filename=info.name
                     )
                 else:
                     label = None
@@ -114,20 +119,20 @@ class ProcessingMixin:
                 return
             total = len(batch.results)
             self.progress_bar.configure(maximum=max(1, total), value=total)
-            if not batch.results and title != "Artwork linking complete":
+            if not batch.results and title != JOB_ARTWORK:
                 self.status_label.configure(text=self.tr("ℹ️ Queue processing halted: no tracks detected."), fg="#ffff00")
                 return
             if batch.cancelled:
-                if title == "Artwork linking complete":
+                if title == JOB_ARTWORK:
                     self.write_system_log(self.tr("⚠️ Batch pairing pipeline terminated by user selection request."))
                 else:
                     self.write_system_log(self.tr("⚠️ Processing suite queue aborted by operator request."))
                 return
-            if title == "Waveform rendering complete":
+            if title == JOB_WAVEFORM:
                 self.status_label.configure(text=self.tr("🎉 Task Complete! Waveforms processed successfully."), fg="#00ff66")
                 popup_title = self.tr("Success")
                 popup_message = self.tr("All waveforms created inside:\n{output_directory}").format(output_directory=output_directory)
-            elif title == "Circular rendering complete":
+            elif title == JOB_CIRCULAR:
                 self.status_label.configure(text=self.tr("🎉 Circular waveform generation completed."), fg="#00ff66")
                 popup_title = self.tr("Complete")
                 popup_message = self.tr("Circular waveforms created inside:\n{output_directory}").format(output_directory=output_directory)
@@ -164,7 +169,7 @@ class ProcessingMixin:
         source = self.source_folder.get().strip().strip('{}')
         settings = self._build_waveform_settings()
         output = str((Path(source).resolve().parent if Path(source).is_file() else Path(source).resolve()) / ("Images_only" if settings.generate_image_only else "Waveform_Outputs"))
-        self._run_worker(lambda cancelled, progress: self.engine.render_batch(source, settings, progress=progress, cancelled=cancelled), "Waveform rendering complete", output, clear_log=False)
+        self._run_worker(lambda cancelled, progress: self.engine.render_batch(source, settings, progress=progress, cancelled=cancelled), JOB_WAVEFORM, output, clear_log=False)
 
     def launch_circular_processing_pipeline(self):
         if self._busy():
@@ -174,7 +179,7 @@ class ProcessingMixin:
         mode = self.circular_mode.get()
         settings = self._build_circular_settings()
         output = str((Path(source).resolve().parent if Path(source).is_file() else Path(source).resolve()) / ("Images_only" if settings.generate_image_only else "Circular_Waveform_Outputs"))
-        self._run_worker(lambda cancelled, progress: self.engine.render_circular_batch(source, settings, mode=mode, progress=progress, cancelled=cancelled), "Circular rendering complete", output, clear_log=False)
+        self._run_worker(lambda cancelled, progress: self.engine.render_circular_batch(source, settings, mode=mode, progress=progress, cancelled=cancelled), JOB_CIRCULAR, output, clear_log=False)
 
     def launch_tab2_pairing_pipeline(self):
         if self._busy():
@@ -207,7 +212,7 @@ class ProcessingMixin:
         settings = self._build_artwork_settings()
 
         output = str(source_path.resolve() / "Merged_Tracks_Outputs")
-        self._run_worker(lambda cancelled, progress: self.engine.merge_artwork_batch(source_path, source_path, settings, progress=progress, cancelled=cancelled), "Artwork linking complete", output, clear_log=False)
+        self._run_worker(lambda cancelled, progress: self.engine.merge_artwork_batch(source_path, source_path, settings, progress=progress, cancelled=cancelled), JOB_ARTWORK, output, clear_log=False)
 
     def trigger_abort_sequence(self):
         self.cancel_operation = True

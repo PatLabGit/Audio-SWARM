@@ -1,5 +1,10 @@
 """Shared UI presets for Audio-SWARM."""
 
+# Identifiers for the kind of background job (internal only; never displayed or translated).
+JOB_WAVEFORM = "Waveform rendering complete"
+JOB_CIRCULAR = "Circular rendering complete"
+JOB_ARTWORK = "Artwork linking complete"
+
 PRESET_DIMENSIONS = (
     ('Landscape 16:9 7680x4320 4320p 8K UHD', 7680, 4320),
     ('Landscape 16:9 6144x3456 3456p 6K UHD', 6144, 3456),

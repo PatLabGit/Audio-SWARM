@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
+from app.core.options import MAX_TILE_COLUMNS, OUTPUT_FORMATS, BackdropFit, Direction, Geometry, OutputFormat
 from app.gui.constants import PRESET_DIMENSIONS
 
 class SoundTabMixin:
@@ -22,11 +23,9 @@ class SoundTabMixin:
         self.t1_canvas_tab = tk.Frame(self.sound_subnotebook, bg=page_bg)
         self.t1_style_tab = tk.Frame(self.sound_subnotebook, bg=page_bg)
         self.t1_colors_tab = tk.Frame(self.sound_subnotebook, bg=page_bg)
-        self.t1_output_tab = tk.Frame(self.sound_subnotebook, bg=page_bg)
         self.sound_subnotebook.add(self.t1_canvas_tab, text=self.tr("Canvas & Resolution"))
         self.sound_subnotebook.add(self.t1_style_tab, text=self.tr("Waveform Style"))
         self.sound_subnotebook.add(self.t1_colors_tab, text=self.tr("Colors"))
-        self.sound_subnotebook.add(self.t1_output_tab, text=self.tr("Output Format"))
 
         # Canvas and resolution controls
         split_columns_box = tk.Frame(self.t1_canvas_tab, bg=page_bg)
@@ -100,8 +99,8 @@ class SoundTabMixin:
         flow_lbl_frame.pack(side="left", fill="both", expand=True, padx=(0, 5))
 
         # Packed vertically (.pack(anchor="w", pady=2)) so they stack neatly on top of each other!
-        tk.Radiobutton(flow_lbl_frame, text=self.tr("Horizontal Flow (Timeline Wave - Color Shifts Left-to-Right)"), variable=self.gradient_direction, value="Horizontal", bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0, command=self.sync_gradient_direction_ui_locks).pack(anchor="w", pady=2)
-        tk.Radiobutton(flow_lbl_frame, text=self.tr("Vertical Flow (Peak Meter - Color Shifts with Height)"), variable=self.gradient_direction, value="Vertical", bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0, command=self.sync_gradient_direction_ui_locks).pack(anchor="w", pady=2)
+        tk.Radiobutton(flow_lbl_frame, text=self.tr("Horizontal Flow (Timeline Wave - Color Shifts Left-to-Right)"), variable=self.gradient_direction, value=Direction.HORIZONTAL, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0, command=self.sync_gradient_direction_ui_locks).pack(anchor="w", pady=2)
+        tk.Radiobutton(flow_lbl_frame, text=self.tr("Vertical Flow (Peak Meter - Color Shifts with Height)"), variable=self.gradient_direction, value=Direction.VERTICAL, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0, command=self.sync_gradient_direction_ui_locks).pack(anchor="w", pady=2)
 
         # -------------------------------------------------------------
         # 🧱 Column 2 (Right Side): NEW Waveform Peak Geometry Choices
@@ -110,11 +109,11 @@ class SoundTabMixin:
         geom_lbl_frame.pack(side="left", fill="both", expand=True, padx=(5, 0))
 
         # Packed vertically to match the height and clean look of Column 1 perfectly
-        tk.Radiobutton(geom_lbl_frame, text=self.tr("Standard Classic Bars (Flat Rectangle Tops)"), variable=self.peak_geometry_shape, value="Rectangle", bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
-        tk.Radiobutton(geom_lbl_frame, text=self.tr("Smooth Capsules (Perfect Rounded Pill Contours)"), variable=self.peak_geometry_shape, value="Capsule", bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
-        tk.Radiobutton(geom_lbl_frame, text=self.tr("Lollipop Indicators (Circular Stamp Peaks)"), variable=self.peak_geometry_shape, value="Lollipop", bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
-        tk.Radiobutton(geom_lbl_frame, text=self.tr("Sharp Spikes (Pointy Arrow / Pencil Peaks)"), variable=self.peak_geometry_shape, value="Spike", bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
-        tk.Radiobutton(geom_lbl_frame, text=self.tr("Arrow-Spear (Narrow Stem with Pointed Head)"), variable=self.peak_geometry_shape, value="ArrowSpear", bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
+        tk.Radiobutton(geom_lbl_frame, text=self.tr("Standard Classic Bars (Flat Rectangle Tops)"), variable=self.peak_geometry_shape, value=Geometry.RECTANGLE, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
+        tk.Radiobutton(geom_lbl_frame, text=self.tr("Smooth Capsules (Perfect Rounded Pill Contours)"), variable=self.peak_geometry_shape, value=Geometry.CAPSULE, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
+        tk.Radiobutton(geom_lbl_frame, text=self.tr("Lollipop Indicators (Circular Stamp Peaks)"), variable=self.peak_geometry_shape, value=Geometry.LOLLIPOP, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
+        tk.Radiobutton(geom_lbl_frame, text=self.tr("Sharp Spikes (Pointy Arrow / Pencil Peaks)"), variable=self.peak_geometry_shape, value=Geometry.SPIKE, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
+        tk.Radiobutton(geom_lbl_frame, text=self.tr("Arrow-Spear (Narrow Stem with Pointed Head)"), variable=self.peak_geometry_shape, value=Geometry.ARROW_SPEAR, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", highlightthickness=0, takefocus=0).pack(anchor="w", pady=2)
 
 
         # Panel 3: Color Palette Strip Layout Engine
@@ -141,37 +140,10 @@ class SoundTabMixin:
         self.save_gradient_check = tk.Checkbutton(self.color_lbl_frame, text=self.tr("Save gradient setting"), variable=self.save_gradient_setting, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", command=self.save_settings)
         self.save_gradient_check.pack(anchor="w", pady=2)
 
-        # Panel 4: File Format Controls
-        file_lbl_frame = ttk.LabelFrame(self.t1_output_tab, text=self.tr(" 🖼️ Output Asset Backdrop & Container Rule Matrix "), padding=10)
-        # Extend the gray on the blue tab output format
-        file_lbl_frame.pack(fill="both", expand=True, padx=10, pady=5)
-
-        tk.Label(file_lbl_frame, text=self.tr("Output Raster Format:"), bg=panel_bg, fg="#ffffff").grid(row=0, column=0, sticky="w", pady=5)
-        self.format_menu = ttk.Combobox(file_lbl_frame, values=["PNG", "JPG"], state="readonly", width=10)
-        self.format_menu.set("PNG")
-        self.format_menu.grid(row=0, column=1, sticky="w", padx=10, pady=5)
-        self.format_menu.bind("<<ComboboxSelected>>", self.format_type_interlock_trigger)
-
-        self.trans_check = tk.Checkbutton(file_lbl_frame, text=self.tr("Enable 100% Alpha Channel Canvas Transparency Block"), variable=self.is_transparent, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", command=self.sync_transparency_ui_locks)
-        self.trans_check.grid(row=0, column=2, sticky="w", padx=10)
-        
-        self.bg_color_btn = tk.Button(file_lbl_frame, text=self.tr("Pick Backdrop Solid Color"), bg=self.bg_solid_color, fg="#ffffff", command=self.pick_flat_backdrop_color)
-        self.bg_color_btn._preserve_color_swatch = True
-        self.bg_color_btn.grid(row=0, column=3, sticky="w", padx=10)
-        
+        # Gradient node buttons live in the Colors sub-tab; the output-format panel is
+        # its own sidebar workspace (build_output_workspace_interface).
         self.node_buttons = []
         self.rebuild_node_button_row()
-        
-        self.sync_transparency_ui_locks()
-        
-        tk.Checkbutton(
-            file_lbl_frame,
-            text=self.tr("Keep images alongside embedded audio"),
-            variable=self.keep_standalone_png,
-            bg=panel_bg, fg="#ffffff", activebackground=panel_bg,
-            activeforeground="white", selectcolor="#2d2d30",
-            command=self._on_keep_images_toggle,
-        ).grid(row=1, column=0, columnspan=4, sticky="w", pady=5)
 
         # Selection preview area: explanatory notice and optional pre-rendered PNG.
         # Keep one PhotoImage reference only so repeated tab changes cannot grow memory.
@@ -188,6 +160,7 @@ class SoundTabMixin:
 
         # Refresh when the selected page changes, and when relevant values change.
         self.sound_subnotebook.bind("<<NotebookTabChanged>>", self.update_selection_preview)
+        self.build_sinusoidal_linear_tab(self.sound_subnotebook, page_bg, panel_bg)
         for variable in (self.gradient_direction, self.peak_geometry_shape, self.num_bars, self.slices_val):
             variable.trace_add("write", self.update_selection_preview)
 
@@ -233,13 +206,13 @@ class SoundTabMixin:
                 return f"canvas-resolution-gradient-slices-{slice_group}.png"
             return f"canvas-resolution-stem-count-{stem_group}.png"
         if sub_index == 1:  # Waveform Style
-            direction = "vertical" if self.gradient_direction.get() == "Vertical" else "horizontal"
+            direction = "vertical" if self.gradient_direction.get() == Direction.VERTICAL else "horizontal"
             geometry = {
-                "Rectangle": "standard-classic-bars",
-                "Capsule": "smooth-capsules",
-                "Lollipop": "lollipop",
-                "Spike": "sharp-spikes",
-                "ArrowSpear": "arrow-spear",
+                Geometry.RECTANGLE: "standard-classic-bars",
+                Geometry.CAPSULE: "smooth-capsules",
+                Geometry.LOLLIPOP: "lollipop",
+                Geometry.SPIKE: "sharp-spikes",
+                Geometry.ARROW_SPEAR: "arrow-spear",
             }.get(self.peak_geometry_shape.get(), "standard-classic-bars")
             return f"waveform-style-{direction}-{geometry}.png"
         return None
@@ -265,7 +238,7 @@ class SoundTabMixin:
         if sub_index in (0, 1):  # Canvas & Resolution or Waveform Style
             if not self.preview_notice.winfo_manager():
                 self.preview_notice.pack(fill="x", padx=5, pady=(0, 3), before=self.preview_image_label)
-        else:  # Colors or Output Format
+        else:  # Colors
             self.preview_notice.pack_forget()
 
         filename = self._selection_preview_filename()
@@ -289,6 +262,72 @@ class SoundTabMixin:
         label.configure(image=image, text="")
         self.preview_image = image
         self.preview_image_path = image_path
+
+    def build_output_workspace_interface(self):
+        """Output Format workspace: format, transparency, backdrop color/image (Sound + Circular)."""
+        palette = self.get_theme_palette()
+        panel_bg = palette["panel"]
+        file_lbl_frame = ttk.LabelFrame(self.tab_output, text=self.tr(" 🖼️ Output Asset Backdrop & Container Rule Matrix "), padding=10)
+        file_lbl_frame.pack(fill="x", padx=10, pady=8)
+
+        tk.Label(file_lbl_frame, text=self.tr("Output Image Format:"), bg=panel_bg, fg="#ffffff").grid(row=0, column=0, sticky="w", pady=5)
+        self.format_menu = ttk.Combobox(file_lbl_frame, values=list(OUTPUT_FORMATS), state="readonly", width=10)
+        self.format_menu.set(OutputFormat.PNG)
+        self.format_menu.grid(row=0, column=1, sticky="w", padx=10, pady=5)
+        self.format_menu.bind("<<ComboboxSelected>>", self.format_type_interlock_trigger)
+
+        self.trans_check = tk.Checkbutton(file_lbl_frame, text=self.tr("Enable 100% Alpha Channel Canvas Transparency Block"), variable=self.is_transparent, bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30", command=self.sync_transparency_ui_locks)
+        self.trans_check.grid(row=0, column=2, sticky="w", padx=10)
+
+        self.bg_color_btn = tk.Button(file_lbl_frame, text=self.tr("Pick Backdrop Solid Color"), bg=self.bg_solid_color, fg="#ffffff", command=self.pick_flat_backdrop_color)
+        self.bg_color_btn._preserve_color_swatch = True
+        self.bg_color_btn.grid(row=0, column=3, sticky="w", padx=10)
+
+        # Backdrop image: next to the color button, works with every format.
+        image_box = tk.Frame(file_lbl_frame, bg=panel_bg)
+        image_box.grid(row=1, column=2, columnspan=2, sticky="w", padx=10, pady=5)
+        self.bg_image_btn = tk.Button(image_box, text=self.tr("Pick Backdrop Image"), command=self.pick_backdrop_image)
+        self.bg_image_btn.pack(side="left")
+        self.bg_image_clear_btn = tk.Button(image_box, text=self.tr("Remove Backdrop Image"), command=self.clear_backdrop_image)
+        self.bg_image_clear_btn.pack(side="left", padx=(8, 0))
+        self.bg_fit_menu = ttk.Combobox(image_box, values=[self.tr("Fill (crop)"), self.tr("Tile (pattern)")], state="readonly", width=16)
+        self.bg_fit_menu.current(0 if self.background_fit.get() != BackdropFit.TILE else 1)
+        self.bg_fit_menu.pack(side="left", padx=(8, 0))
+        self.bg_fit_menu.bind("<<ComboboxSelected>>", self.on_backdrop_fit_changed)
+
+        # Pattern options (shown only for Tile with a picture chosen).
+        self.tile_frame = tk.Frame(file_lbl_frame, bg=panel_bg)
+        self.tile_frame.grid(row=2, column=0, columnspan=4, sticky="w", pady=(2, 4))
+        for column, (label, variable, low, high) in enumerate((
+                (self.tr("Columns across:"), self.tile_columns, 1, MAX_TILE_COLUMNS),
+                (self.tr("Spacing (% of tile):"), self.tile_spacing, 0, 50),
+                (self.tr("Opacity (%):"), self.tile_opacity, 0, 100))):
+            tk.Label(self.tile_frame, text=label, bg=panel_bg, fg="#ffffff").grid(row=0, column=column * 2, sticky="e", padx=(0 if column == 0 else 14, 4))
+            ttk.Spinbox(self.tile_frame, from_=low, to=high, width=5, textvariable=variable).grid(row=0, column=column * 2 + 1, sticky="w")
+        tk.Checkbutton(self.tile_frame, text=self.tr("Fit rows exactly (slight stretch, no margin)"), variable=self.tile_exact,
+                       bg=panel_bg, fg="#ffffff", activebackground=panel_bg, activeforeground="white", selectcolor="#2d2d30"
+                       ).grid(row=1, column=0, columnspan=6, sticky="w", pady=(6, 0))
+        self.tile_rows_label = tk.Label(self.tile_frame, text="", bg=panel_bg, fg="#ffff00", anchor="w")
+        self.tile_rows_label.grid(row=2, column=0, columnspan=6, sticky="w", pady=(4, 0))
+        if not self._tile_traces_added:   # register once; callbacks always look up the current label
+            self._tile_traces_added = True
+            for variable in (self.tile_columns, self.tile_spacing, self.tile_exact, self.width_val, self.height_val, self.circular_size):
+                variable.trace_add("write", lambda *_args: self.update_tile_rows_label())
+
+        tk.Label(file_lbl_frame, text=self.tr("Vector formats (SVG, PDF) stay scalable. Audio cover art embedded from WebP, SVG or PDF output uses a PNG copy."),
+                 bg=panel_bg, fg="#C7C7C7", anchor="w", justify="left", wraplength=900).grid(row=3, column=0, columnspan=4, sticky="w", pady=(2, 5))
+
+        tk.Checkbutton(
+            file_lbl_frame,
+            text=self.tr("Keep images alongside embedded audio"),
+            variable=self.keep_standalone_png,
+            bg=panel_bg, fg="#ffffff", activebackground=panel_bg,
+            activeforeground="white", selectcolor="#2d2d30",
+            command=self._on_keep_images_toggle,
+        ).grid(row=4, column=0, columnspan=4, sticky="w", pady=5)
+
+        self.sync_backdrop_image_ui()
+        self.sync_transparency_ui_locks()
 
     def _sound_preview_input_queue(self):
         """Return the first audio file in the same deterministic order as batch processing."""

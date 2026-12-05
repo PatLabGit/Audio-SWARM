@@ -4,7 +4,17 @@ import os
 import tkinter as tk
 from tkinter import ttk, filedialog
 from matplotlib.colors import LinearSegmentedColormap
+from app.core.backdrop import tile_layout
+from app.core.options import MAX_TILE_COLUMNS, OPAQUE_ONLY_FORMATS, BackdropFit, Direction
+from app.core.userdirs import music_directory, pictures_directory
 from app.gui.constants import PRESET_DIMENSIONS
+from app.gui.file_dialog_memory import ask_directory_remembered, ask_open_filename_remembered
+
+AUDIO_FILE_DIALOG_KEY = "audio_file_dialog_geometry"       # Audio source > Browse > single file
+AUDIO_FOLDER_DIALOG_KEY = "audio_folder_dialog_geometry"   # Audio source > Browse > folder
+BACKDROP_DIALOG_KEY = "backdrop_dialog_geometry"   # settings.json key: size and position of the picker
+BACKDROP_IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
+BACKDROP_FILE_PATTERN = " ".join("*" + ext for ext in BACKDROP_IMAGE_EXTENSIONS)
 
 class ArtworkTabMixin:
     def build_tab2_interface(self):
@@ -51,6 +61,13 @@ class ArtworkTabMixin:
         self.cancel_btn_t2 = self.create_action_button(btn_action_box_t2, self.tr("🛑 ABORT PIPELINE STREAM"), self.trigger_abort_sequence, "stop")
         self.cancel_btn_t2.pack(side="left", fill="x", expand=True, padx=5, ipady=8)
 
+    def _folder_dialog_start(self):
+        """Current folder if it exists (a file's folder if a file is set), else the Music folder."""
+        current = self.source_folder.get().strip().strip("{}")
+        if os.path.isfile(current):
+            current = os.path.dirname(current)
+        return current if os.path.isdir(current) else music_directory()
+
     def browse_target_folder(self):
         if self.is_processing: return
         
@@ -59,8 +76,8 @@ class ArtworkTabMixin:
         
         # Option A: User wants to pick an individual track file where they can see the extensions inline
         def choose_single_file():
-            chosen_path = filedialog.askopenfilename(
-                parent=self.root,
+            chosen_path = ask_open_filename_remembered(
+                self.root, self.settings_store, AUDIO_FILE_DIALOG_KEY,
                 initialdir=os.path.dirname(self.source_folder.get()) if os.path.isfile(self.source_folder.get()) else self.source_folder.get(),
                 title=self.tr("Select Target Audio Track File"),
                 filetypes=[
@@ -82,9 +99,9 @@ class ArtworkTabMixin:
 
         # Option B: User wants to target a complete batch album folder directory
         def choose_entire_folder():
-            chosen_path = filedialog.askdirectory(
-                parent=self.root,
-                initialdir=self.source_folder.get(),
+            chosen_path = ask_directory_remembered(
+                self.root, self.settings_store, AUDIO_FOLDER_DIALOG_KEY,
+                initialdir=self._folder_dialog_start(),
                 title=self.tr("Select Target Folder Directory")
             )
             if chosen_path:
@@ -122,12 +139,96 @@ class ArtworkTabMixin:
             self.tab2_height.set(height)
 
     def format_type_interlock_trigger(self, event):
-        if self.format_menu.get() == "JPG":
+        if self.format_menu.get() in OPAQUE_ONLY_FORMATS:
             self.is_transparent.set(False)
             self.trans_check.config(state="disabled")
         else:
             self.trans_check.config(state="normal")
         self.sync_transparency_ui_locks()
+
+    def pick_backdrop_image(self):
+        if self.is_processing:
+            return
+        selected = ask_open_filename_remembered(
+            self.root, self.settings_store, BACKDROP_DIALOG_KEY,
+            initialdir=pictures_directory(), title=self.tr("Select Backdrop Image"),
+            filetypes=[(self.tr("Image files"), BACKDROP_FILE_PATTERN), ("*", "*.*")],
+        )
+        if selected:
+            self.set_backdrop_image(selected)
+
+    def set_backdrop_image(self, selected):
+        """Use ``selected`` as the backdrop picture (file dialog and drag and drop)."""
+        self.bg_image_path = selected
+        try:
+            from PIL import Image
+            with Image.open(selected) as picture:   # reads the header only
+                self.bg_image_size = picture.size
+        except Exception:
+            self.bg_image_size = None
+        self.sync_backdrop_image_ui()
+
+    def clear_backdrop_image(self):
+        self.bg_image_path = ""
+        self.bg_image_size = None
+        self.sync_backdrop_image_ui()
+
+    def on_backdrop_fit_changed(self, _event=None):
+        """Map the (translated) dropdown position back to the fit constant."""
+        self.background_fit.set(BackdropFit.TILE if self.bg_fit_menu.current() == 1 else BackdropFit.FILL)
+        self.sync_backdrop_image_ui()
+
+    def backdrop_tile_options(self):
+        """Backdrop fit and tile values for WaveformSettings, clamped so a blank/odd field never breaks a render."""
+        def number(variable, default, low, high):
+            try:
+                return max(low, min(high, int(variable.get())))
+            except (tk.TclError, ValueError):
+                return default
+        return {
+            "background_fit": self.background_fit.get(),
+            "tile_columns": number(self.tile_columns, 8, 1, MAX_TILE_COLUMNS),
+            "tile_spacing": number(self.tile_spacing, 0, 0, 50),
+            "tile_opacity": number(self.tile_opacity, 100, 0, 100),
+            "tile_exact": bool(self.tile_exact.get()),
+        }
+
+    def update_tile_rows_label(self):
+        """Show the resulting grid for the waveform canvas and the (square) circular canvas."""
+        label = getattr(self, "tile_rows_label", None)
+        try:
+            if label is None or not label.winfo_exists():
+                return
+            if not self.bg_image_size:
+                label.config(text="")
+                return
+            options = self.backdrop_tile_options()
+            image_w, image_h = self.bg_image_size
+            def rows(canvas_w, canvas_h):
+                return tile_layout(canvas_w, canvas_h, image_w, image_h, options["tile_columns"],
+                                   options["tile_spacing"], options["tile_exact"]).rows
+            wave_rows = rows(max(1, int(self.width_val.get())), max(1, int(self.height_val.get())))
+            circle = max(1, int(self.circular_size.get()))
+            label.config(text=self.tr("{columns} × {rows} tiles (waveform) · {columns} × {circular_rows} tiles (circular)").format(
+                columns=options["tile_columns"], rows=wave_rows, circular_rows=rows(circle, circle)))
+        except (tk.TclError, ValueError):
+            pass   # a field is momentarily blank while typing
+
+    def sync_backdrop_image_ui(self):
+        """Show the chosen backdrop picture's name on its button; enable Remove only when set."""
+        path = getattr(self, "bg_image_path", "")
+        if path:
+            self.bg_image_btn.config(text=self.tr("Backdrop Image: {name}").format(name=os.path.basename(path)))
+            self.bg_image_clear_btn.config(state="normal")
+        else:
+            self.bg_image_btn.config(text=self.tr("Pick Backdrop Image"))
+            self.bg_image_clear_btn.config(state="disabled")
+        self.bg_fit_menu.config(state="readonly" if path else "disabled")
+        if path and self.background_fit.get() == BackdropFit.TILE:
+            self.tile_frame.grid()
+        else:
+            self.tile_frame.grid_remove()
+        self.update_tile_rows_label()
 
     def sync_transparency_ui_locks(self):
         # Before a custom color is chosen, use the muted active-sub-tab color to
@@ -160,7 +261,7 @@ class ArtworkTabMixin:
         self.t2_h_lbl.config(fg="#ffffff" if self.tab2_resize_enabled.get() else "#555555")
 
     def sync_gradient_direction_ui_locks(self):
-        if self.gradient_direction.get() == "Horizontal":
+        if self.gradient_direction.get() == Direction.HORIZONTAL:
             self.slice_slider.config(state="disabled")
             self.slice_lbl.config(fg=self.get_theme_palette()["muted"])
         else:

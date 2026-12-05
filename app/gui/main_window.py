@@ -8,6 +8,7 @@ import tkinter as tk
 from PIL import Image, ImageTk
 from tkinter import ttk
 from tkinter.ttk import Progressbar
+from app.gui.artwork_tab import BACKDROP_IMAGE_EXTENSIONS
 from app.gui.styles import configure_styles
 from app.gui.theme import THEME_NAMES, get_color_role, get_palette
 
@@ -135,11 +136,12 @@ class MainWindowMixin:
 
         self.tab1 = tk.Frame(self.workspace_host, bg=palette["base"])
         self.tab_circular = tk.Frame(self.workspace_host, bg=palette["base"])
+        self.tab_output = tk.Frame(self.workspace_host, bg=palette["base"])
         self.tab2 = tk.Frame(self.workspace_host, bg=palette["base"])
         self.tab_video_poster = tk.Frame(self.workspace_host, bg=palette["base"])
         self.tab_help_about = tk.Frame(self.workspace_host, bg=palette["base"])
         self.workspace_frames = {
-            "sound": self.tab1, "circular": self.tab_circular, "artwork": self.tab2,
+            "sound": self.tab1, "circular": self.tab_circular, "output": self.tab_output, "artwork": self.tab2,
             "video": self.tab_video_poster, "help": self.tab_help_about,
         }
         self.workspace_buttons = {}
@@ -147,6 +149,7 @@ class MainWindowMixin:
         navigation = [
             ("sound", " 🎨 Sound Wave Maker "),
             ("circular", " 🔵 Circular Waveform "),
+            ("output", " 📤 Output Format "),
             ("artwork", " 🖼️ Bulk Artwork Linker "),
             ("video", " 🎬 Video Poster "),
             ("help", " 📘 Help / About "),
@@ -174,6 +177,7 @@ class MainWindowMixin:
         self.generate_image_only_sidebar_check.pack(fill="x", padx=4, pady=4)
 
         self.build_tab1_interface()
+        self.build_output_workspace_interface()
         self.build_circular_tab_interface()
         self.build_tab2_interface()
         self.build_video_poster_interface()
@@ -211,6 +215,7 @@ class MainWindowMixin:
         source_labels = {
             "sound": "Audio source (file or folder):",
             "circular": "Audio source (file or folder):",
+            "output": "Source (not required here):",
             "artwork": "Folder containing audio + artwork:",
             "video": "Video / poster source:",
             "help": "Source (not required here):",
@@ -401,6 +406,14 @@ class MainWindowMixin:
         try:
             paths = self.tk.splitlist(event.data)
         except (tk.TclError, TypeError):
+            return "refuse_drop"
+
+        # On the Output Format tab a dropped picture becomes the backdrop image instead.
+        if paths and self.tab_output.winfo_ismapped():
+            if os.path.splitext(paths[0])[1].lower() in BACKDROP_IMAGE_EXTENSIONS and os.path.isfile(paths[0]):
+                self.set_backdrop_image(paths[0])
+                return getattr(event, "action", "copy")
+            self.write_system_log(self.tr("⚠️ Drop ignored: please drop an image file on this tab."))
             return "refuse_drop"
 
         if paths:
