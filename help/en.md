@@ -485,7 +485,7 @@ You can return to another language through the language selection/reload mechani
 If you would like to contribute your translation to Audio-SWARM, you are welcome to send me your translated language file.
 
 1.  **Locate your translation file.** Open the Audio-SWARM installation folder and find the **`languages`** folder (visible alongside `main.py` and the Audio-SWARM launcher). Open it and locate the file bearing the **two-letter code of the language you translated** (e.g., `fr` for French, `de` for German, `ja` for Japanese). File extensions such as `.json` may not be visible, depending on your operating system settings.
-2.  Visit the **[Audio-SWARM GitHub Discussions page](https://github.com/PatLabGit/Audio-SWARM/discussions/1)**
+2.  Visit the [**Audio-SWARM GitHub Discussions page**](https://github.com/PatLabGit/Audio-SWARM/discussions/1).
 3.  Open the translation submission discussion and attach your file to your comment.
 
 You do not need to modify the source code or submit a pull request.

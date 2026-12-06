@@ -1,342 +1,494 @@
-# Aide de Audio-SWARM
-- [Table des matières](#contents)
+# Aide d’Audio-SWARM
 
-**Audio-SWARM** : générateur de formes d’onde audio et traitement par lots de pochettes d’albums, d’illustrations et de motifs pour remixes.
+-   [Table des matières](#contents)
 
-Audio-SWARM crée en masse des illustrations visuelles de pochettes d’albums à partir de formes d’onde extraites de fichiers audio. Audio-SWARM peut générer des images classiques de formes d’onde linéaires avec des dégradés de couleurs à partir de presque tous les types de fichiers audio.
+**Audio-SWARM** : Générateur en lot de formes d’onde audio et de pochettes d’album.
 
-Audio-SWARM peut créer des images de formes d’onde circulaires, des spectres radiaux et des designs circulaires minimalistes, ou associer des images existantes, des pochettes d’albums et des illustrations de couverture à des pistes audio en un seul traitement par lots.
+Audio-SWARM crée des illustrations de formes d’onde et d’autres visualisations audio, traite des illustrations par lots et peut associer des illustrations à des fichiers audio et vidéo pris en charge.
 
-* L’intégration d’images dans les fichiers audio permet aux lecteurs multimédias compatibles, tels que VLC et Celluloid, ainsi qu’aux smartphones et aux téléviseurs, d’afficher les illustrations intégrées lors de la lecture d’une chanson ou d’un fichier audio.
+-   **Créateur de formes d’onde** crée des formes d’onde classiques en barres ou des ondes sinusoïdales linéaires.
+-   **Onde circulaire** crée des formes d’onde circulaires en barres, des spectres radiaux, des tracés circulaires minimalistes et des ondes sinusoïdales circulaires.
+-   **Association des pochettes** associe des images existantes à des fichiers audio et intègre les illustrations lorsque le format le permet.
+-   **Affiche vidéo** associe des images à des fichiers vidéo et ajoute une illustration d’affiche aux conteneurs vidéo pris en charge.
 
-### Audio-SWARM crée des illustrations de formes d’onde imprimables en très haute résolution.
+L’espace de travail **Format de sortie** contrôle les formats d’image, la transparence, les arrière-plans de couleur unie et les images d’arrière-plan. Audio-SWARM peut exporter des images matricielles et des illustrations vectorielles redimensionnables. L’option **Générer uniquement des images** ignore l’intégration des illustrations dans les fichiers audio et crée uniquement des fichiers image.
 
-Les images générées par Audio-SWARM peuvent également être exportées avec une résolution allant jusqu’à 12 000 pixels, ce qui les rend adaptées aux impressions de haute qualité et aux affiches de cinéma haute résolution.
-
-À partir d’images compactes de formes d’onde occupant peu d’espace de stockage, Audio-SWARM crée des visuels détaillés adaptés **à l’impression de pochettes d’albums, à l’impression grand format, aux illustrations de formes d’onde encadrées, à la décoration murale et aux impressions géantes au format affiche de cinéma**.
-
-Conçu pour offrir un niveau exceptionnel de détail visuel et de netteté, Audio-SWARM permet de créer des illustrations pour une large gamme de formats d’impression, des petites pochettes d’albums aux affiches géantes et aux grandes œuvres encadrées. Que vous créiez des pochettes d’albums à formes d’onde, prépariez des illustrations pour l’impression professionnelle, conceviez des tirages encadrés ou produisiez des affiches grand format, Audio-SWARM donne vie aux créations numériques sous la forme d’impressions physiques remarquables, riches en détails.
+Les illustrations générées peuvent servir de pochettes d’album, d’illustrations de formes d’onde encadrées, de décorations murales et d’impressions grand format. Les dimensions maximales dépendent de l’espace de travail et du mode : Créateur de formes d’onde et les outils de redimensionnement des illustrations acceptent des dimensions allant jusqu’à 12 000 pixels ; les illustrations circulaires peuvent atteindre 12 000 × 12 000 pixels.
 
 ## Table des matières <!-- anchor: contents -->
+
 - [1. Qu’est-ce que Audio-SWARM ?](#what-is-swarm)
+  ├── [Sortie des images](#image-output)
+  └── [Intégration des illustrations et préservation de l’audio](#embedding-artwork-and-preserving-audio)
 - [2. Démarrage rapide](#quick-start)
+  ├── [À propos des curseurs](#about-sliders)
+  └── [Avertissement concernant Dégradé vertical](#warning-about-vertical-flow)
 - [3. Comprendre l’interface](#interface)
-- [4. Sound Wave Maker](#sound-wave-maker)
-- [5. Circular Waveform](#circular-waveform)
-- [6. Bulk Artwork Linker](#bulk-artwork-linker)
-- [7. Traitement par lots et dossiers de sortie](#batch-output)
-- [8. Résolution et performances](#resolution-performance)
-- [9. Référence des couleurs et des géométries](#colors-geometry)
-- [10. Dépannage](#troubleshooting)
-- [11. Langues et contributions](#languages-contributions)
-- [12. Outil de traduction d’Audio-SWARM](#translation-tool)
-- [13. Envoyer votre traduction](#submit-translation)
+  └── [Espace de travail Format de sortie](#output-format-workspace)
+- [4. Créateur de formes d’onde](#sound-wave-maker)
+  ├── [Format et résolution](#canvas-resolution)
+  ├── [Style de l’onde](#waveform-style)
+  ├── [Sinusoïdal](#sinusoidal)
+  ├── [Couleurs](#colors)
+  └── [Format de sortie](#output-format)
+- [5. Onde circulaire](#circular-waveform)
+  ├── [Réglages communs](#shared-settings)
+  ├── [Mode : Onde circulaire](#mode-circular-waveform)
+  ├── [Mode : Spectre radial](#mode-radial-spectrum)
+  ├── [Mode : Onde circulaire minimaliste](#mode-minimal-circular-waveform)
+  ├── [Mode : Onde sinusoïdale](#mode-sinusoidal-wave)
+  └── [Couleurs et réglages de sortie partagés](#shared-colors-and-output-settings)
+- [6. Association des pochettes](#bulk-artwork-linker)
+  ├── [Redimensionnement des images](#image-resizing)
+  └── [Sortie audio](#audio-output)
+- [7. Affiche vidéo](#video-poster)
+  ├── [Redimensionnement des images](#image-resizing-1)
+  └── [Sortie vidéo](#video-output)
+- [8. Traitement par lots et dossiers de sortie](#batch-output)
+- [9. Résolution et performances](#resolution-performance)
+- [10. Référence des couleurs et des géométries](#colors-geometry)
+- [11. Interface en ligne de commande](#command-line)
+- [12. Dépannage](#troubleshooting)
+- [13. Langues et contributions](#languages-contributions)
+- [14. Outil de traduction d’Audio-SWARM](#translation-tool)
+  ├── [Créer une traduction](#creating-a-translation)
+  ├── [Interface de traduction](#translation-interface)
+  ├── [Important !](#important)
+  ├── [Projets de traduction](#translation-projects)
+  ├── [Les trois boutons du bas](#the-three-buttons-at-the-bottom)
+  └── [Conseils aux traducteurs](#tips-for-translators)
+- [15. Envoyer votre traduction](#submit-translation)
+- [Traduire le fichier Aide](#translate-the-help-file)
 
 ## 1. Qu’est-ce que Audio-SWARM ? <!-- anchor: what-is-swarm -->
 
-**Audio-SWARM (Audio-Sound Waveform & bulk Album/Artwork-cover batch Remix Motif)** crée des visuels à partir de fichiers audio et peut intégrer des pochettes dans les formats audio pris en charge. Il propose trois outils :
+**Audio-SWARM** crée des illustrations visuelles à partir de fichiers audio et peut ajouter des images de couverture aux formats audio et vidéo pris en charge. Ses principaux espaces de travail sont les suivants :
 
-- **Sound Wave Maker** crée des images de formes d’onde classiques avec un flux vertical ou horizontal, différents styles de barres, des couleurs, des dégradés et des réglages de résolution.
-- **Circular Waveform** crée des formes d’onde circulaires, des visualisations de spectre radial et des tracés circulaires minimalistes.
-- **Bulk Artwork Linker** associe les images existantes aux fichiers audio du dossier sélectionné et intègre les pochettes lorsque le format audio le permet. Les fichiers sont appariés selon l’ordre alphabétique de leurs noms. Renommez-les donc pour obtenir les associations souhaitées.
+-   **Créateur de formes d’onde** crée des formes d’onde classiques en barres ou une onde sinusoïdale. Il propose des flux de couleurs verticaux ou horizontaux, des géométries de barres, des couleurs, des dégradés et des réglages de résolution.
+-   **Onde circulaire** crée des formes d’onde circulaires en barres, des visualisations de spectre radial, des tracés circulaires minimalistes et des ondes sinusoïdales disposées autour d’un anneau.
+-   **Format de sortie** contrôle le format des images, la transparence, les arrière-plans de couleur unie et les images d’arrière-plan des illustrations de formes d’onde.
+-   **Association des pochettes** associe les images existantes aux fichiers audio du dossier sélectionné et intègre les pochettes lorsque le format audio le permet. Les fichiers sont associés selon l’ordre alphabétique de leurs noms.
+-   **Affiche vidéo** associe les images existantes aux fichiers vidéo et ajoute l’image comme illustration d’affiche lorsque le conteneur vidéo le permet.
+-   **Aide / À propos / Traduire** regroupe la documentation, les informations sur l’application et l’outil de traduction (oui, j’ai bien ajouté un outil de traduction 😁).
 
-### Images générées
+### Sortie des images <!-- anchor: image-output -->
 
-Sound Wave Maker et Circular Waveform exportent les visuels en **PNG ou JPG**. Choisissez les dimensions adaptées à votre usage : des images plus petites pour un usage courant ou des images volumineuses en haute résolution pour l’affichage détaillé ou l’impression. Les images circulaires peuvent atteindre 8000 pixels. Le PNG prend en charge la transparence ; le JPG utilise un arrière-plan uni.
+Créateur de formes d’onde et Onde circulaire prennent en charge les formats **PNG, JPG, WEBP, SVG et PDF**. SVG et PDF sont des formats vectoriels qui restent redimensionnables. PNG prend en charge la transparence. JPG ne la prend pas en charge ; sélectionner JPG désactive automatiquement l’option de transparence. WEBP, SVG et PDF ne sont pas intégrés directement comme pochettes audio. Lorsque l’intégration d’une illustration audio est demandée avec l’un de ces formats, Audio-SWARM utilise une copie PNG pour la pochette intégrée tout en conservant le format sélectionné pour l’image autonome.
 
-### Intégrer une pochette tout en préservant l’audio
+### Intégration des illustrations et préservation de l’audio <!-- anchor: embedding-artwork-and-preserving-audio -->
 
-Lorsque le format est pris en charge, Audio-SWARM intègre l’image dans une nouvelle copie de sortie des fichiers audio **MP3, OGG/OGA, FLAC, M4A et AIFF/AIF**. L’intégration des pochettes aux fichiers OGG/OGA et AIFF/AIF nécessite le paquet Python facultatif `mutagen`. Dans le processus utilisé par Audio-SWARM, les fichiers WAV ne reçoivent pas de pochette intégrée ; le fichier audio et l’image sont donc enregistrés côte à côte.
+Lorsque le format le permet, Audio-SWARM intègre les illustrations dans une nouvelle copie de sortie des fichiers audio **MP3, OGG/OGA, FLAC, M4A et AIFF/AIF**. L’intégration des illustrations aux fichiers OGG/OGA et AIFF/AIF nécessite le paquet Python facultatif `mutagen`. Dans ce processus, les fichiers WAV ne permettent pas l’intégration d’une pochette ; le fichier audio et l’image sont donc enregistrés côte à côte.
 
-**Le AAC brut constitue une exception :** dans ce processus, le AAC brut ne dispose pas d’un conteneur standard pour les pochettes. Pour intégrer l’image, Audio-SWARM place le flux audio AAC d’origine dans un conteneur M4A et crée un fichier se terminant par `_with_art.m4a`. Le flux audio lui-même n’est ni réencodé ni rééchantillonné.
+**Le AAC brut est traité séparément :** Audio-SWARM place le flux audio AAC d’origine dans un conteneur M4A et crée un fichier se terminant par `_with_art.m4a`. Le flux audio lui-même n’est ni réencodé ni rééchantillonné.
 
-Audio-SWARM ne modifie pas le fichier audio source. Lorsqu’il crée un fichier de sortie avec une pochette intégrée, il copie le flux audio encodé d’origine sans le réencoder ni le rééchantillonner. Pour calculer la forme d’onde, Audio-SWARM utilise une copie temporaire destinée à l’analyse. Elle sert uniquement à calculer la visualisation, puis est supprimée. Elle n’est jamais utilisée comme fichier audio de sortie. **L’audio du fichier enregistré reste l’audio d’origine.**
+Audio-SWARM ne modifie pas le fichier audio source. Lorsqu’il crée un fichier audio de sortie avec une illustration intégrée, il copie le flux audio encodé d’origine sans le réencoder ni le rééchantillonner. Une copie temporaire destinée à l’analyse peut être utilisée pour calculer la forme d’onde ; elle est supprimée ensuite et n’est pas utilisée comme fichier audio de sortie.
 
 ## 2. Démarrage rapide <!-- anchor: quick-start -->
 
-1. **Choisissez l’entrée.** Dans **Sound Wave Maker** ou **Circular Waveform**, sélectionnez un fichier audio pris en charge pour créer une image, ou un dossier pour traiter plusieurs fichiers. Utilisez le champ de chemin et le bouton Browse, ou faites glisser un fichier audio compatible ou un dossier n’importe où dans la fenêtre Audio-SWARM.  
-   Pour **Bulk Artwork Linker**, sélectionnez ou déposez un dossier contenant les fichiers audio et leurs images de pochette. Cet outil fonctionne avec un dossier, et non avec un seul fichier audio.
-2. **Sélectionnez l’onglet principal** correspondant à l’outil voulu :
-   - **Sound Wave Maker** — créer des images de formes d’onde classiques.
-   - **Circular Waveform** — créer des formes d’onde circulaires, des spectres radiaux ou des motifs circulaires minimalistes.
-   - **Bulk Artwork Linker** — associer des images existantes aux fichiers audio d’un dossier.
-3. Réglez les options nécessaires. En cas de doute, conservez les valeurs par défaut. Par défaut, les images sont générées en **PNG avec un arrière-plan transparent**. Vous pouvez choisir JPG ou un arrière-plan uni dans **Output Format**.
-4. Cliquez sur le bouton de génération ou de traitement. Suivez l’état, la barre de progression et le journal en bas de la fenêtre. Le glisser-déposer sélectionne uniquement l’entrée ; il ne lance pas le traitement.
-5. À la fin du traitement, vérifiez le dossier de sortie indiqué dans le journal ou le message de fin.
+1.  **Choisissez votre entrée.** Dans **Créateur de formes d’onde** ou **Onde circulaire**, sélectionnez un fichier audio pris en charge ou un dossier pour le traitement par lots. Utilisez Parcourir ou faites glisser un fichier ou un dossier pris en charge sur la fenêtre Audio-SWARM.
+    -   **Association des pochettes** nécessite un dossier contenant des fichiers audio et des images d’illustration.
+    -   **Affiche vidéo** nécessite un dossier contenant des fichiers vidéo et leurs images d’affiche.
+2.  **Sélectionnez l’espace de travail** correspondant à la tâche : Créateur de formes d’onde, Onde circulaire, Format de sortie, Association des pochettes ou Affiche vidéo.
+3.  Ajustez les réglages. Si vous ne savez pas par où commencer, conservez les valeurs par défaut. Créateur de formes d’onde et Onde circulaire utilisent PNG par défaut. Utilisez **Format de sortie** pour choisir un autre format ou configurer un arrière-plan.
+4.  Cliquez sur le bouton de génération ou de traitement. Suivez l’état, la barre de progression et le journal en bas de la fenêtre. Le glisser-déposer sélectionne uniquement l’entrée ; il ne lance pas le traitement.
+5.  Une fois le traitement terminé, vérifiez le dossier de sortie indiqué dans le journal ou le message de fin.
 
-Sound Wave Maker et Circular Waveform peuvent parcourir les dossiers récursivement et reproduire la structure des sous-dossiers sources dans leur sortie. Bulk Artwork Linker ne parcourt que le niveau supérieur du dossier sélectionné et associe les fichiers audio et images à partir de listes triées séparément. Audio-SWARM ne devine pas quelle image correspond à quelle piste : vérifiez donc que l’ordre alphabétique des noms donne les bonnes associations.
+Créateur de formes d’onde et Onde circulaire parcourent les dossiers récursivement et reproduisent la structure des sous-dossiers sources dans leur sortie. Association des pochettes et Affiche vidéo associent les fichiers du dossier sélectionné à partir de listes de noms triées séparément. Ils ne devinent pas quelle image correspond à quel fichier : vérifiez donc que l’ordre alphabétique produit les associations souhaitées.
 
-### ⚠️ À propos des curseurs
+### À propos des curseurs <!-- anchor: about-sliders -->
 
 ![Les curseurs peuvent être très précis si vous cliquez à côté de la poignée](images/beside-cursor.png "align=center caption=alt")
 
-- Choisissez la taille souhaitée, puis ajustez-la avec précision en cliquant à côté de la poignée du curseur pour effectuer de petits ajustements.
+Choisissez la valeur souhaitée, puis affinez-la en cliquant à côté de la poignée du curseur.
 
-### ⚠️ Avertissement concernant Vertical Flow
-![Avertissement Vertical Flow](images/fr-warning-vertical-flow.png "align=center caption=alt")
-Dans **Sound Wave Maker → Waveform Style → Vertical Flow**, le traitement peut prendre beaucoup plus de temps qu’avec les autres options, surtout avec un dégradé multicolore.
-- Le journal peut sembler ne plus se mettre à jour et Audio-SWARM peut paraître bloqué pendant un certain temps. Ne fermez pas immédiatement l’application : ce mode peut simplement nécessiter davantage de temps.
-- Patientez jusqu’à la fin, en particulier lors de la création de grandes images ou du traitement d’un lot de fichiers.
+### Avertissement concernant Dégradé vertical <!-- anchor: warning-about-vertical-flow -->
+
+![Avertissement concernant le dégradé vertical](images/warning-vertical-flow.png "align=center caption=alt")
+
+Dans **Créateur de formes d’onde → Style de l’onde → Dégradé vertical**, le traitement peut prendre beaucoup plus de temps qu’avec les autres options, en particulier avec un dégradé multicolore. Le journal peut se mettre à jour lentement pendant le rendu de l’image. Les grandes images et les traitements par lots importants prennent plus de temps ; laissez donc l’opération se terminer avant de fermer l’application, ou allez boire un café.
 
 ## 3. Comprendre l’interface <!-- anchor: interface -->
 
-- **Champ du chemin d’entrée :** affiche le fichier audio ou le dossier source sélectionné pour l’outil actif. Le bouton **Browse** adjacent ouvre le sélecteur de fichiers ou de dossiers du système.
-- **Glisser-déposer :** vous pouvez aussi déposer un fichier audio pris en charge ou un dossier n’importe où dans la fenêtre Audio-SWARM. Le chemin d’entrée est mis à jour comme si vous aviez utilisé le bouton **Browse**. Le dépôt ne lance pas le traitement. Bulk Artwork Linker nécessite un dossier contenant à la fois les fichiers audio et les images, et non un seul fichier audio.
-- **Sélecteur de langue :** change la langue de l’interface et charge le document d’aide correspondant lorsqu’il existe. Si la traduction de l’aide est absente, Audio-SWARM utilise l’aide en anglais.
-- Vous pouvez changer de langue à tout moment sans perdre les réglages déjà configurés.
+Audio-SWARM est organisé en espaces de travail dans le panneau de gauche :
 
-Audio-SWARM est organisé en **onglets principaux**, **sous-onglets**, commandes d’entrée et indicateurs de traitement. Chaque partie a une fonction précise :
+-   **Créateur de formes d’onde :** formes d’onde linéaires en barres ou onde sinusoïdale linéaire.
+-   **Onde circulaire :** forme d’onde circulaire, spectre radial, forme d’onde circulaire minimaliste ou onde sinusoïdale circulaire.
+-   **Format de sortie :** format d’image, transparence, couleur d’arrière-plan uni et options d’image d’arrière-plan.
+-   **Association des pochettes :** associe des fichiers image à des fichiers audio dans un dossier.
+-   **Affiche vidéo :** associe des fichiers image à des fichiers vidéo dans un dossier.
+-   **Aide / À propos / Traduire :** documentation, informations sur l’application et outils de traduction.
 
-- **Onglets principaux :** sélectionnez l’un des trois outils : **Sound Wave Maker**, **Circular Waveform** ou **Bulk Artwork Linker**. **Help / About** ouvre la documentation et les informations sur l’application.
-- **Sous-onglets :** regroupent les réglages d’un outil en catégories plus petites. Le changement de sous-onglet ne lance pas le traitement.
-- **Bouton de génération ou de traitement :** lance l’opération de l’outil choisi avec l’entrée et les réglages actuels. Vérifiez le chemin et les options avant de démarrer.
+La case **Générer uniquement des images** dans la barre latérale indique à Créateur de formes d’onde et Onde circulaire de créer des fichiers image sans intégrer d’illustration dans les fichiers audio.
 
-**Remarque importante :** certains réglages de **Sound Wave Maker** affectent également **Circular Waveform**, notamment la géométrie et les couleurs. Pour appliquer les modifications aux visuels circulaires, choisissez les réglages souhaités dans Sound Wave Maker, revenez à l’onglet Circular Waveform, puis cliquez sur **Generate Circular Waveforms**.
+### Espace de travail Format de sortie <!-- anchor: output-format-workspace -->
 
-- **Barre de progression :** indique l’avancement d’une opération, en particulier lors du traitement par lots. Certaines étapes ne la mettent pas à jour en continu.
-- **Ligne d’état :** indique brièvement l’opération en cours ou le résultat obtenu.
-- **Journal :** consigne notamment les fichiers trouvés, les sorties créées, les avertissements et les erreurs. Lors d’une tâche longue, il peut ne pas se mettre à jour en permanence ; cela ne signifie pas forcément que Audio-SWARM a cessé de fonctionner.
-- **Cancel :** demande l’arrêt d’un traitement par lots en cours. Une opération de rendu ou d’encodage déjà entamée peut devoir se terminer avant que l’annulation prenne effet.
+-   **Format d’image de sortie :** choisissez PNG, JPG, WEBP, SVG ou PDF. SVG et PDF restent des formats vectoriels redimensionnables.
+-   **Transparence :** disponible pour les formats qui la prennent en charge. JPG désactive automatiquement la transparence.
+-   **Choisir la couleur de fond :** sélectionne une couleur d’arrière-plan unie. Le contrôle de couleur est verrouillé lorsque la transparence est activée.
+-   **Choisir une image d'arrière-plan :** sélectionne une image à placer derrière la forme d’onde. Une image d’arrière-plan peut être utilisée avec tous les formats de sortie. Pour le traitement, la copie de travail de l’image d’arrière-plan est redimensionnée afin que son côté le plus long ne dépasse pas 6 000 pixels ; cela ne réduit pas les dimensions finales de l’illustration.
+-   **Remplir (rogner) :** remplit le canevas avec l’image d’arrière-plan en la recadrant si nécessaire.
+-   **Mosaïque (motif) :** répète l’image d’arrière-plan sur le canevas.
+  Définissez le nombre de colonnes, l’espacement et l’opacité. **Ajuster les lignes exactement (léger étirement, sans marge)** ajuste le motif pour remplir les rangées disponibles sans marges ; lorsque cette option est désactivée, les proportions de l’image sont conservées et des marges peuvent subsister.
+-   **Conserver les images à côté des fichiers audio avec illustration intégrée :** activée par défaut. Lorsqu’elle est activée, l’image autonome en pleine résolution est conservée après l’intégration réussie de l’illustration audio. Lorsqu’elle est désactivée, elle est supprimée après une intégration réussie. Si l’intégration échoue, l’image autonome est conservée.
+
+Autres éléments de l’interface :
+
+-   **Champ Chemin d’entrée et Parcourir :** sélectionnent un fichier ou un dossier pour l’espace de travail actif.
+-   **Glisser-déposer :** déposez un fichier audio ou un dossier pris en charge sur l’application pour le sélectionner. Dans **Format de sortie**, le dépôt d’une image la sélectionne comme image d’arrière-plan (aucun autre élément ne peut y être déposé).
+-   **Sélecteur de langue :** change la langue de l’interface et charge le document Aide correspondant lorsqu’il est disponible. Si le document Aide traduit est absent, Audio-SWARM utilise la version anglaise.
+-   **Barre de progression et ligne d’état :** indiquent l’opération en cours et son avancement.
+-   **Journal :** consigne les fichiers trouvés, les sorties créées, les avertissements et les erreurs.
+-   **Annuler :** demande l’arrêt d’un traitement par lots en cours. Un fichier dont le rendu ou l’encodage a déjà commencé peut devoir terminer cette étape avant que l’annulation prenne effet.
+
+Certains réglages sont partagés. En particulier, les couleurs, la direction du dégradé, le format de sortie, la transparence et les réglages d’arrière-plan s’appliquent à Créateur de formes d’onde et Onde circulaire. La géométrie de forme d’onde sélectionnée dans Créateur de formes d’onde affecte également les modes circulaires en barres. Modifiez les réglages partagés, revenez à l’espace de travail souhaité, puis lancez la génération depuis celui-ci.
 
 Certaines pages sont plus longues que la fenêtre. Utilisez la barre de défilement verticale ou la molette de la souris pour accéder aux commandes situées plus bas.
 
-## 4. Sound Wave Maker <!-- anchor: sound-wave-maker -->
-![Exemple de forme d’onde verticale avec dégradé](images/sound-wave-maker.png "align=center caption=alt")
-Sound Wave Maker crée une image de forme d’onde pour chaque fichier audio pris en charge. Ses sous-onglets regroupent les réglages par fonction.
+## 4. Créateur de formes d’onde <!-- anchor: sound-wave-maker -->
 
-Lors du traitement récursif d’un dossier, les images sont enregistrées dans `Waveform_Outputs`, avec une copie de la structure des sous-dossiers sources. Pour un fichier unique, la sortie est placée à côté du fichier source. Les formats MP3, OGG/OGA, FLAC, M4A et AIFF/AIF peuvent recevoir une pochette intégrée. Le AAC brut produit un fichier se terminant par `_with_art.m4a`, car il ne possède pas de conteneur standard pour les pochettes. Avec WAV, l’image est conservée séparément. L’intégration aux formats OGG/OGA et AIFF/AIF nécessite le paquet Python `mutagen` ; s’il est absent, Audio-SWARM conserve l’image séparée et consigne une erreur.
+![Exemple de forme d’onde avec un dégradé vertical](images/sound-wave-maker.png "align=center caption=alt")
 
-### Canvas & Resolution
-#### Render Resolution Framework Configuration
+Créateur de formes d’onde crée une image pour chaque fichier audio pris en charge. Ses sous-onglets regroupent les commandes par fonction.
 
-- **Preset Dimensions Matrix Selector :** sélectionne une taille de canevas et un rapport largeur/hauteur prédéfinis pour des formats courants, notamment paysage, portrait et pochette carrée. Le préréglage définit automatiquement la largeur et la hauteur.
-- **Canvas Width Limit :** définit la largeur de l’image de sortie en pixels, de 10 à 8000.
-- **Canvas Height Limit :** définit la hauteur de l’image de sortie en pixels, de 10 à 8000.
+Pour le traitement d’un dossier, les sorties sont placées dans `Waveform_Outputs`, avec une reproduction des sous-dossiers sources. Lorsque **Générer uniquement des images** est activé, les images sont placées dans `Images_only`. Pour un fichier d’entrée unique, la sortie est placée à côté du fichier source.
 
-Si vous modifiez manuellement la largeur ou la hauteur, le préréglage passe à **Custom Mapping Coordinates**, ce qui vous permet de définir vos propres dimensions.
+### Format et résolution <!-- anchor: canvas-resolution -->
 
-Des dimensions plus grandes produisent des images comportant davantage de pixels, adaptées aux visuels détaillés, aux écrans haute résolution et à l’impression. Elles demandent cependant plus de temps de calcul et de mémoire, et produisent des fichiers plus volumineux.
+-   **Préréglages du canevas :** choisissez une taille de canevas et un rapport hauteur/largeur prédéfinis. La sélection d’un préréglage définit la largeur et la hauteur.
+-   **Largeur du canevas / Hauteur du canevas :** définissent les dimensions de l’image, de 10 à 12 000 pixels.
+-   **Total Grid Bar Count :** contrôle le nombre de barres, de 20 à 650. Un nombre réduit produit une forme d’onde plus simple et moins dense ; un nombre plus élevé produit une forme d’onde plus dense et peut augmenter le temps de traitement.
+-   **Résolution des segments du dégradé :** contrôle le nombre de tranches de couleur utilisées pour le rendu des dégradés, de 5 à 200. Un nombre plus élevé peut produire des transitions plus douces, mais peut augmenter le temps de traitement, en particulier avec Dégradé vertical.
+-   **DPI :** définit les métadonnées de résolution d’impression de l’image. Cela ne modifie pas les dimensions en pixels. À dimensions identiques, un DPI plus élevé correspond à une impression physique plus petite.
 
-#### Waveform Structural Core Densities
+### Style de l’onde <!-- anchor: waveform-style -->
 
-- **Total Grid Bar Count Mapping Layout :** définit le nombre de barres de la forme d’onde, de 40 à 500. Une valeur faible donne moins de barres, plus larges ; une valeur élevée donne une forme d’onde plus dense composée de barres plus fines. Un nombre de barres plus élevé peut augmenter le temps de traitement.
-- **Gradient Processing Slice Resolution :** définit le nombre de tranches de couleur utilisées pour rendre les dégradés. Davantage de tranches peuvent rendre les transitions plus douces, mais peuvent aussi augmenter nettement le temps de traitement, surtout avec les dégradés multicolores en Vertical Flow. **Solid Flat Color** n’utilise pas de tranches de dégradé et s’exécute donc beaucoup plus rapidement.
-- **Canvas Target Printing Resolution (DPI) :** définit les métadonnées de résolution d’impression de l’image. Cela ne modifie pas ses dimensions en pixels, contrôlées séparément par Canvas Width et Canvas Height. À dimensions identiques, un DPI plus élevé produit une impression physique plus petite avec davantage de pixels par pouce.
+**Direction du dégradé**
 
-### Waveform Style
-#### Gradient Spectrum Axis Orientation
+-   **Dégradé vertical** répartit les couleurs du dégradé sur la hauteur de chaque barre.
+-   **Dégradé horizontal** répartit les couleurs le long de la forme d’onde, de gauche à droite.
 
-- **Vertical Flow** répartit les couleurs du dégradé sur la hauteur de chaque barre.
-- **Horizontal Flow** répartit les couleurs de gauche à droite le long de la forme d’onde.
+**Géométrie de la forme d’onde**
 
-### Waveform Bar Peak Geometry Style
-Choisissez la forme des barres et de leurs pointes :
+-   **Barres classiques :** barres rectangulaires aux extrémités plates.
+-   **Capsules arrondies :** barres aux extrémités arrondies.
+-   **Pics en forme de sucette :** tiges fines avec un embout circulaire à chaque sommet.
+-   **Pics pointus :** barres qui se terminent en pointes.
+-   **Flèche-lance :** barres avec des extrémités en forme de flèche.
 
-- **Standard Classic Bars :** barres rectangulaires aux extrémités plates.
-- **Smooth Capsule :** barres aux extrémités arrondies.
-- **Lollipop :** tiges fines terminées par un embout circulaire.
-- **Sharp Spikes :** barres qui se terminent en pointe.
-- **Arrow-Spear :** barres dotées de pointes nettement en forme de flèche.
+Chaque barre représente l’amplitude du signal audio sur un court intervalle. Sa hauteur reflète le niveau du signal ; le réglage de géométrie détermine la forme de son sommet.
 
-La géométrie choisie affecte également les modes correspondants de Circular Waveform et Radial Spectrum. Minimal Circular Waveform utilise une ligne continue plutôt que des barres individuelles ; ces styles de géométrie ne s’y appliquent donc pas.
-Chaque barre représente l’amplitude du signal audio sur un court intervalle. Sa hauteur reflète le niveau du signal, tandis que la géométrie détermine si sa pointe est plate, arrondie, circulaire, pointue ou en forme de flèche.
+### Sinusoïdal <!-- anchor: sinusoidal -->
 
-### Colors
-Le sous-onglet Colors permet de combiner plusieurs couleurs en un dégradé ou d’utiliser une seule couleur uniforme.
+La sélection du sous-onglet **Sinusoïdal** remplace les barres classiques par une onde oscillante continue. Les mêmes réglages sont disponibles pour les modes sinusoïdaux linéaire et circulaire ; le mode circulaire ajoute les réglages du rayon de l’anneau.
 
-- **Color nodes :** chaque bouton **Node Color** représente un point de couleur du dégradé. Cliquez dessus pour choisir une couleur. La barre d’aperçu montre le mélange des couleurs dans leur ordre actuel.
-- **Add Color Node :** ajoute un point de couleur, jusqu’à un maximum de 10.
-- **Remove Last Node :** supprime le dernier point de couleur. Le mode dégradé conserve au moins deux points.
-- **Invert Layer Core Coordinates Processing Direction (Reverse Vector Flow) :** inverse l’ordre des couleurs du dégradé et donc leur sens d’application sur la forme d’onde.
-- **Enable Solid Flat Color :** applique une seule couleur sélectionnée à toute la forme d’onde sans calculer de tranches de dégradé. Le traitement est ainsi beaucoup plus rapide, surtout avec Vertical Flow. L’inversion du dégradé est désactivée dans ce mode. Le contrôle Gradient Processing Slice de l’onglet Canvas & Resolution est lui aussi désactivé. Au retour au mode dégradé, deux points de couleur sont rétablis ; les points supplémentaires doivent être ajoutés de nouveau.
+-   **Cycles d’oscillation :** définit le nombre de cycles complets de l’onde le long de la ligne. La plage disponible va de 1 à 1 000.
+-   **Amplitude :** contrôle l’amplitude des oscillations dans la zone de dessin disponible.
+-   **Compression :** modifie la répartition des cycles le long de la ligne.
+  Les valeurs positives concentrent les cycles vers le centre ; les valeurs négatives les concentrent vers les extrémités ; la valeur zéro conserve une répartition uniforme.
+-   **Forme d’onde :** sélectionne **Sinus**, **Triangle**, **Dent de scie** ou **Carrée**.
+-   **Arrondi des pics :** modifie la forme des sommets. Pour une onde sinusoïdale, les valeurs faibles rendent la forme plus pointue et les valeurs élevées la rendent plus arrondie. Pour les autres formes d’onde, ce réglage ajuste le caractère harmonique.
+-   **Enveloppe :** contrôle la variation de l’amplitude de l’onde sur sa longueur :
+    -   **Suivre l’audio :** suit le profil d’amplitude de l’audio.
+    -   **Doux :** lisse les variations d’amplitude pilotées par l’audio.
+    -   **Marqué :** accentue le contraste entre les parties plus faibles et plus fortes de l’audio.
+    -   **Cloche :** applique un profil piloté par l’audio et pondéré vers le centre.
+    -   **Extrémités :** applique un profil piloté par l’audio et pondéré vers les extrémités.
+    -   **Fondu entrant :** applique un profil piloté par l’audio qui augmente depuis le début.
+    -   **Fondu sortant :** applique un profil piloté par l’audio qui diminue vers la fin.
+    -   **Plate :** produit une amplitude constante et n’utilise pas le signal audio. Cela crée une onde uniforme et nette, utile pour vérifier les autres réglages sinusoïdaux.
+-   **Épaisseur du trait :** contrôle l’épaisseur du trait rendu.
 
-### Output Format
+Le mode Sinusoïdal linéaire utilise les dimensions du canevas, les couleurs, les réglages de dégradé et les options Format de sortie de Créateur de formes d’onde. Lorsque le sous-onglet Sinusoïdal est actif, l’onde sinusoïdale remplace les barres classiques.
 
-- **Output Raster Format :** choisissez PNG ou JPG pour les images de forme d’onde. PNG est sélectionné par défaut et prend en charge la transparence. JPG ne la prend pas en charge ; sélectionner JPG désactive automatiquement l’option de transparence.
-- **Enable 100% Alpha Channel Canvas Transparency Block :** active un arrière-plan transparent pour les images PNG. Lorsque la transparence est activée, le bouton de couleur d’arrière-plan est verrouillé et affiche **Locked (Transparent)**.
-- **Pick Backdrop Color :** lorsque la transparence est désactivée, cliquez sur ce bouton pour choisir une couleur d’arrière-plan unie. La couleur choisie est conservée lorsque vous changez de format PNG/JPG ou de réglage de transparence.
-- **Retain standalone high-res images inside workspace alongside embedded items :** cette option est activée par défaut. Lorsque Audio-SWARM intègre correctement une image dans un fichier audio pris en charge, elle conserve l’image séparée en pleine résolution à côté de la sortie audio. Si l’option est désactivée, l’image séparée est supprimée après une intégration réussie. En cas d’échec, elle est conservée.
+### Couleurs <!-- anchor: colors -->
 
-Les couleurs choisies, le sens du dégradé, le format de sortie, les options de transparence et d’arrière-plan, Vertical Flow ou Horizontal Flow, ainsi que les styles de barre, de pointe et de géométrie sont également utilisés par Circular Waveform, Radial Spectrum et Minimal Circular Waveform. Pour appliquer les modifications aux visuels circulaires, revenez à l’onglet Circular Waveform et cliquez sur **Generate Circular Waveforms**.
+Le sous-onglet Couleurs permet de créer un dégradé ou d’utiliser une seule couleur unie.
 
-## 5. Circular Waveform <!-- anchor: circular-waveform -->
-![Circular Waveform vers l’extérieur — géométrie Smooth Capsules](images/circular-waveform.png "align=center caption=alt")
+-   **Couleurs :** chaque bouton Couleur représente un point de couleur. Cliquez dessus pour ouvrir le sélecteur de couleurs. La barre d’aperçu montre le mélange des couleurs sélectionnées.
+-   **Ajouter une couleur :** ajoute un point de couleur supplémentaire. Jusqu’à 24 points sont pris en charge.
+-   **Supprimer la dernière couleur :** supprime le dernier point de couleur. Le mode dégradé conserve au moins deux points.
+-   **Inverser le sens du dégradé :** inverse l’ordre des couleurs du dégradé.
+-   **Couleur unie :** utilise une seule couleur sélectionnée pour toute la forme d’onde, sans découpage du dégradé. Le traitement est plus rapide, en particulier avec Dégradé vertical. Inverser le sens du dégradé et le traitement par tranches du dégradé sont désactivés dans ce mode.
 
-Circular Waveform crée des visualisations circulaires à partir de fichiers audio. Choisissez l’un des trois modes dans les sous-onglets.
+### Format de sortie <!-- anchor: output-format -->
 
-#### Réglages communs
+Utilisez l’espace de travail séparé **Format de sortie** pour choisir PNG, JPG, WEBP, SVG ou PDF, configurer la transparence et sélectionner une couleur d’arrière-plan unie ou une image d’arrière-plan. Consultez la description de Format de sortie dans la section consacrée à l’interface ainsi que les réglages partagés décrits dans la section Onde circulaire.
 
-- **Output Size (square pixels) :** définit la largeur et la hauteur de l’image carrée, de 256 à 8000 pixels.
-- **Rotation (degrees) :** fait pivoter le visuel de 0° à 359°.
+## 5. Onde circulaire <!-- anchor: circular-waveform -->
 
-### Mode: Circular Waveform
+![Onde circulaire vers l’extérieur --- géométrie Capsules arrondies](images/circular-waveform.png "align=center caption=alt")
 
-Affiche des barres de forme d’onde réparties autour d’un cercle.
+Onde circulaire crée des visualisations circulaires à partir de fichiers audio. Sélectionnez l’un des modes disponibles.
 
-- **Inner Radius :** définit la taille de l’espace vide au centre. Une valeur plus élevée agrandit l’ouverture centrale.
-- **Outward :** les barres s’étendent vers l’extérieur à partir de la ligne de base circulaire.
-- **Inward :** les barres s’étendent vers le centre.
-- **Inward + Outward :** activez les deux cases pour que les barres s’étendent dans les deux sens. Au moins une direction reste toujours sélectionnée ; si vous désactivez la seule direction active, l’autre est automatiquement activée.
-- **Géométrie de la forme d’onde :** utilise la géométrie sélectionnée dans Sound Wave Maker → Waveform Style, notamment Standard Classic Bars, Smooth Capsules, Lollipop, Sharp Spikes et Arrow-Spear.
+### Réglages communs <!-- anchor: shared-settings -->
 
-### Mode: Radial Spectrum
+-   **Taille de sortie :** définit les dimensions de l’image carrée, de 256 à 12 000 pixels par côté.
+-   **Rotation :** fait pivoter l’illustration générée de 0° à 359°.
 
-Affiche l’énergie des fréquences audio sous forme de barres radiales réparties autour d’un cercle.
+### Mode : Onde circulaire <!-- anchor: mode-circular-waveform -->
 
-- **Inner Radius :** définit la taille de l’ouverture centrale.
-- **Frequency Bands :** définit le nombre de bandes de fréquence représentées autour du cercle. Plus de bandes permettent d’afficher des détails fréquentiels plus fins.
-- **Sensitivity :** règle l’intensité visuelle des barres du spectre. Augmentez la valeur pour accentuer les variations de fréquence.
-- **Outward et Inward :** déterminent si les barres s’éloignent de la ligne de base, se dirigent vers le centre ou s’étendent dans les deux sens.
+Affiche des barres de forme d’onde disposées autour d’un cercle.
 
-### Mode: Minimal Circular Waveform
+-   **Rayon intérieur :** contrôle la taille de l’espace vide au centre.
+-   **Vers l’extérieur / Vers l’intérieur :** détermine si les barres s’étendent à partir de la ligne de base circulaire vers l’extérieur, vers le centre ou dans les deux directions. Au moins une direction reste sélectionnée.
+-   **Géométrie de la forme d’onde :** utilise la géométrie sélectionnée dans Créateur de formes d’onde → Style de l’onde.
 
-Trace une ligne continue autour d’un cercle, plutôt que des barres individuelles.
+### Mode : Spectre radial <!-- anchor: mode-radial-spectrum -->
 
-- **Base Radius :** définit le rayon de base du tracé circulaire.
-- **Wave Amplitude :** détermine l’écart de la ligne par rapport à son rayon de base. Une valeur plus élevée accentue les variations.
-- **Line Width :** définit l’épaisseur du trait.
+Affiche l’énergie des fréquences audio sous forme de barres radiales disposées autour d’un cercle.
 
-Ce mode n’utilise ni le sélecteur de géométrie des formes d’onde ni les commandes de direction Inward/Outward.
+-   **Rayon intérieur :** contrôle la taille de l’ouverture centrale.
+-   **Bandes de fréquence :** définit le nombre de bandes de fréquence représentées autour du cercle.
+-   **Sensibilité :** contrôle l’intensité visuelle des barres du spectre.
+-   **Vers l’extérieur / Vers l’intérieur :** détermine la direction dans laquelle les barres s’étendent.
 
-### Couleurs et options de sortie partagées
+### Mode : Onde circulaire minimaliste <!-- anchor: mode-minimal-circular-waveform -->
 
-Circular Waveform, Radial Spectrum et Minimal Circular Waveform partagent avec Sound Wave Maker les points de couleur, le sens du dégradé, le format de sortie, les options de transparence et d’arrière-plan, le DPI et la préférence d’intégration des pochettes.
+Trace une ligne continue autour d’un cercle plutôt que des barres individuelles.
 
-Les réglages **Vertical Flow** et **Horizontal Flow** de Sound Wave Maker → Waveform Style affectent également l’application des dégradés dans Circular Waveform, Radial Spectrum et Minimal Circular Waveform. Pour changer la direction du dégradé, sélectionnez le flux souhaité dans Sound Wave Maker.
+-   **Rayon de base :** contrôle le rayon de base de la ligne circulaire.
+-   **Amplitude de l’onde :** contrôle l’écart de la ligne par rapport à son rayon de base.
+-   **Épaisseur du trait :** contrôle l’épaisseur du trait.
 
-#### Remarque
-Certains réglages de Sound Wave Maker, notamment la géométrie et les couleurs, affectent aussi les visuels circulaires. Sélectionnez les réglages souhaités dans Sound Wave Maker, revenez à Circular Waveform, puis cliquez sur **Generate Circular Waveforms** pour appliquer les changements.
+Ce mode n’utilise ni le sélecteur de géométrie des formes d’onde ni les commandes de direction Vers l’intérieur/Vers l’extérieur.
 
-Lors du traitement d’un dossier, Audio-SWARM crée `Circular_Waveform_Outputs` et conserve la structure des sous-dossiers sources. Chaque mode utilise un suffixe de nom de fichier distinct afin que ses sorties n’écrasent pas celles des autres modes.
+### Mode : Onde sinusoïdale <!-- anchor: mode-sinusoidal-wave -->
 
-## 6. Bulk Artwork Linker <!-- anchor: bulk-artwork-linker -->
+Trace une onde sinusoïdale continue autour d’un anneau. Il utilise les mêmes commandes **Cycles d’oscillation**, **Amplitude**, **Compression**, **Forme d’onde**, **Arrondi des pics**, **Enveloppe** et **Épaisseur du trait** que celles décrites dans la section Créateur de formes d’onde → Sinusoïdal.
 
-Bulk Artwork Linker associe les fichiers audio pris en charge (MP3, OGG/OGA, WAV, FLAC, M4A, AAC et AIFF/AIF) aux images PNG, JPG ou JPEG du dossier sélectionné. Les listes de noms de fichiers audio et d’images sont triées séparément, puis les fichiers sont associés selon leur position dans les listes. Renommez les fichiers avant de commencer afin que l’ordre trié corresponde aux associations voulues.
+-   **Rayon intérieur :** définit la limite intérieure de l’anneau.
+-   **Rayon extérieur :** définit la limite extérieure de l’anneau.
 
-**Il est fortement recommandé** d’utiliser autant d’images que de fichiers audio. Pour un résultat optimal, préparez les images à l’avance aux dimensions en pixels et au rapport largeur/hauteur souhaités. Le redimensionneur de Audio-SWARM sert uniquement à uniformiser les dimensions. Si le rapport d’image diffère du rapport cible, des bandes noires peuvent être ajoutées en haut et en bas, ou sur les côtés, afin de préserver les proportions d’origine.
+L’onde sinusoïdale utilise la taille du canevas circulaire, la rotation, les couleurs, les réglages de dégradé et les options Format de sortie.
 
-L’option de redimensionnement adapte les images aux dimensions cibles. Lorsque la conservation du rapport largeur/hauteur est activée, l’image est ajustée à l’intérieur du canevas cible ; sinon, elle est étirée aux dimensions exactes. Le redimensionnement nécessite Pillow. Si ce paquet n’est pas disponible, l’outil conserve la taille d’origine de l’image.
+### Couleurs et réglages de sortie partagés <!-- anchor: shared-colors-and-output-settings -->
 
-Les sorties MP3, OGG/OGA, FLAC, M4A et AIFF/AIF sont enregistrées dans de nouveaux fichiers dont le nom contient `_with_art`. Les fichiers AAC bruts sont placés dans un conteneur M4A avec leur flux audio AAC inchangé. Dans ce processus, WAV ne stocke pas les pochettes intégrées ; le fichier audio et l’image sont donc copiés côte à côte. L’intégration aux formats OGG/OGA et AIFF/AIF nécessite Mutagen (voir les dépendances facultatives). Les résultats sont placés dans `Merged_Tracks_Outputs`. Cet outil ne parcourt que le niveau supérieur du dossier sélectionné, pas ses sous-dossiers. Si les nombres de fichiers audio et d’images diffèrent, Audio-SWARM traite uniquement les paires complètes et consigne un avertissement.
+Onde circulaire partage avec Créateur de formes d’onde les points de couleur, la direction du dégradé, le format de sortie, la transparence, les réglages d’arrière-plan, le DPI et la préférence d’intégration des illustrations. Les réglages Dégradé vertical et Dégradé horizontal dans Créateur de formes d’onde → Style de l’onde affectent également l’application des couleurs du dégradé aux illustrations circulaires.
 
-## 7. Traitement par lots et dossiers de sortie <!-- anchor: batch-output -->
+Pour le traitement d’un dossier, les sorties sont placées dans `Circular_Waveform_Outputs`, avec une reproduction des sous-dossiers sources. Lorsque **Générer uniquement des images** est activé, les images sont placées dans `Images_only`. Les différents modes circulaires utilisent des suffixes de nom de fichier distincts.
 
-Sound Wave Maker et Circular Waveform traitent les lots de façon récursive. Leurs dossiers de sortie dédiés conservent l’arborescence des sous-dossiers sources, ce qui évite les collisions entre des fichiers portant le même nom dans des dossiers différents. Bulk Artwork Linker ne traite que les fichiers situés directement dans le dossier sélectionné.
+## 6. Association des pochettes <!-- anchor: bulk-artwork-linker -->
 
-Avant un traitement volumineux, vérifiez le dossier sélectionné et l’emplacement de sortie. Relancer le même traitement peut remplacer un fichier de sortie portant le même nom. Conservez une sauvegarde des fichiers importants et évitez de placer des fichiers d’entrée sans rapport avec le traitement dans les dossiers de sortie générés.
+Association des pochettes associe les fichiers audio pris en charge (**MP3, OGG/OGA, OPUS, WAV, FLAC, M4A, AAC, AIFF/AIF**) aux images **PNG, JPG ou JPEG** du dossier sélectionné.
 
-## 8. Résolution et performances <!-- anchor: resolution-performance -->
+Il trie séparément les listes de noms de fichiers audio et d’images, puis associe les fichiers selon leur position dans ces listes. Renommez les fichiers afin que l’ordre alphabétique corresponde aux associations souhaitées avant de commencer. L’outil analyse uniquement le niveau supérieur du dossier sélectionné, et non ses sous-dossiers. Si le nombre de fichiers audio et d’images diffère, il traite uniquement les paires complètes disponibles et consigne un avertissement.
 
-Canvas Width et Canvas Height définissent les dimensions de l’image en pixels. Le DPI définit les métadonnées de résolution d’impression, tandis que Audio-SWARM effectue le rendu selon les dimensions en pixels sélectionnées. Les grandes images demandent davantage de mémoire et de temps, et produisent des fichiers plus volumineux.
+### Redimensionnement des images <!-- anchor: image-resizing -->
 
-Un nombre de barres plus élevé produit davantage de barres et peut les rendre plus fines. Gradient Processing Slice Resolution détermine le nombre d’étapes de couleur discrètes utilisées pour les dégradés découpés ; davantage d’étapes peuvent rendre les transitions plus douces, mais allonger le traitement.
+Le redimensionneur facultatif peut utiliser un préréglage ou des dimensions personnalisées comprises entre 10 et 12 000 pixels en largeur et en hauteur. Lorsque la conservation du rapport hauteur/largeur est activée, l’image est ajustée à l’intérieur du canevas cible et des marges peuvent être ajoutées. Lorsque la conservation du rapport hauteur/largeur est désactivée, l’image est étirée aux dimensions exactes de la cible. Le redimensionnement nécessite Pillow ; si Pillow n’est pas disponible, l’image d’origine est utilisée.
 
-**Gradient Smoothness :** si le dégradé manque de fluidité, essayez de régler cette valeur sur **200**. Un autre algorithme est alors utilisé comme solution de remplacement.
+### Sortie audio <!-- anchor: audio-output -->
 
-Solid Flat Color évite le calcul des tranches de dégradé. Pour un premier essai, utilisez une taille d’image modérée et quelques fichiers audio avant de lancer un très gros lot.
+Lorsque l’intégration est prise en charge, les sorties MP3, OGG/OGA, FLAC, M4A et AIFF/AIF sont enregistrées dans de nouveaux fichiers dont le nom contient `_with_art`. Les fichiers AAC bruts sont placés dans un conteneur M4A avec leur flux audio AAC inchangé. Dans ce processus, WAV ne stocke pas de pochette intégrée ; le fichier audio et l’image sont donc enregistrés côte à côte. L’intégration des illustrations OGG/OGA et AIFF/AIF nécessite Mutagen.
 
-## 9. Référence des couleurs et des géométries <!-- anchor: colors-geometry -->
+**Audio-SWARM ne réencode, ne retraite, ne transforme et ne modifie jamais le flux audio d’origine.** La sortie audio est une copie directe des données audio d’origine, à laquelle l’illustration est ajoutée séparément lorsque l’intégration est prise en charge. Comme aucun réencodage n’a lieu, l’audio ne subit aucune perte de qualité liée au réencodage.
 
-- **Rectangle :** barres classiques à extrémités plates.
-- **Smooth Capsules :** barres aux extrémités arrondies.
-- **Lollipop :** tige fine avec un embout circulaire au sommet.
-- **Sharp Spikes :** barres dont les pointes sont triangulaires.
-- **Arrow-Spear :** tiges terminées par une pointe en forme de flèche bien marquée.
+Les résultats sont placés dans `Merged_Tracks_Outputs`.
 
-Utilisez **Vertical Flow** si la couleur doit varier sur la hauteur de chaque barre. Utilisez **Horizontal Flow** si le dégradé doit se déplacer d’un côté de la forme d’onde à l’autre. **Solid Flat Color** convient à un visuel monochrome et évite le découpage du dégradé. Les points de couleur définissent les étapes du dégradé ; l’aperçu montre leur ordre.
+## 7. Affiche vidéo <!-- anchor: video-poster -->
 
-## 10. Dépannage <!-- anchor: troubleshooting -->
+Affiche vidéo associe des fichiers vidéo à des images d’illustration correspondantes et ajoute l’image à la vidéo comme illustration d’affiche.
 
-- **Aucun fichier trouvé :** vérifiez le chemin du dossier et assurez-vous qu’il contient un format audio ou image pris en charge par l’outil sélectionné.
-- **Pochette manquante ou association incomplète :** Bulk Artwork Linker associe les listes triées par position. Vérifiez les noms et le nombre de fichiers dans chaque liste.
-- **Emplacement de sortie inattendu :** vérifiez le message de fin et le nom du dossier de sortie indiqué.
-- **Un fichier a été remplacé :** les sorties peuvent porter le même nom lors de traitements répétés. Sauvegardez ou déplacez les anciens résultats avant de recommencer.
-- **Échec de l’intégration :** consultez le journal de l’application et vérifiez que FFmpeg est installé et peut lire le fichier source.
-- **Rendu lent ou forte consommation mémoire :** réduisez les dimensions en pixels, la taille du lot ou le nombre de barres et de tranches.
-- **Aide absente dans une langue :** si le document d’aide de la langue sélectionnée est absent, Audio-SWARM utilise `help/en.md`.
+Les conteneurs vidéo pris en charge sont **MP4, M4V, MOV et MKV**. Les images associées prises en charge sont PNG, JPG et JPEG. L’outil associe les listes de noms de fichiers vidéo et d’images, triées séparément, selon leur position ; renommez les fichiers si nécessaire pour que l’ordre alphabétique corresponde aux associations souhaitées. Il traite uniquement le niveau supérieur du dossier sélectionné et ne recherche pas dans les sous-dossiers. Si les deux listes contiennent un nombre différent de fichiers, seules les paires complètes disponibles sont traitées et un avertissement est consigné.
 
-Si le problème persiste, conservez le texte du journal et notez l’outil, le mode, le format du fichier et les réglages sélectionnés.
+### Redimensionnement des images <!-- anchor: image-resizing-1 -->
 
-## 11. Langues et contributions <!-- anchor: languages-contributions -->
+Le redimensionneur facultatif utilise les mêmes commandes de préréglage et de dimensions personnalisées que Association des pochettes. La largeur et la hauteur peuvent être définies entre 10 et 12 000 pixels. Lorsque la conservation du rapport hauteur/largeur est activée, l’image est ajustée à l’intérieur du canevas cible ; sinon, elle est étirée aux dimensions exactes.
 
-Les traductions de l’interface sont stockées dans des fichiers JSON dans `languages/`. Les documents d’aide sont des fichiers Markdown dans `help/`, et les documents À propos sont des fichiers Markdown dans `about/`. Les fichiers JSON et Markdown utilisent le code de langue comme nom, par exemple `en.md` pour l’anglais, `fr.md` pour le français ou `ja.md` pour le japonais.
+### Sortie vidéo <!-- anchor: video-output -->
 
-Vous pouvez contribuer à une traduction directement dans Audio-SWARM, dans Help / About / Translate -> Translation's tab.
+Les résultats sont placés dans `Video_Poster_Outputs`. Les flux vidéo et audio sont copiés sans réencodage ; l’image d’affiche est ajoutée au conteneur de sortie.
 
-## 12. Outil de traduction d’Audio-SWARM <!-- anchor: translation-tool -->
+## 8. Traitement par lots et dossiers de sortie <!-- anchor: batch-output -->
 
-[Envoyer votre traduction sur GitHub](https://github.com/PatLabGit/Audio-SWARM/discussions/1)
+Créateur de formes d’onde et Onde circulaire traitent les dossiers récursivement. Leurs dossiers de sortie conservent l’arborescence des sous-dossiers sources, afin que des fichiers portant le même nom dans différents dossiers sources n’entrent pas en collision. Association des pochettes et Affiche vidéo traitent uniquement le niveau supérieur du dossier sélectionné.
 
-L’outil permet de traduire Audio-SWARM dans une autre langue ou de corriger une traduction existante directement depuis l’application. Il permet aussi de vérifier immédiatement si le texte traduit d’un élément est trop long. Il n’est pas nécessaire de modifier les fichiers JSON manuellement.
+-   Créateur de formes d’onde : `Waveform_Outputs`
+-   Onde circulaire : `Circular_Waveform_Outputs`
+-   Association des pochettes : `Merged_Tracks_Outputs`
+-   Affiche vidéo : `Video_Poster_Outputs`
+-   Générer uniquement des images : `Images_only`
+
+Pour un fichier audio unique dans Créateur de formes d’onde ou Onde circulaire, la sortie est placée à côté du fichier source. Avant un traitement par lots important, vérifiez le dossier sélectionné et l’emplacement de sortie. Relancer le même traitement peut remplacer une sortie existante portant le même nom. Conservez des sauvegardes des fichiers importants et évitez de placer des fichiers d’entrée sans rapport avec le traitement dans les dossiers de sortie générés.
+
+## 9. Résolution et performances <!-- anchor: resolution-performance -->
+
+La largeur et la hauteur du canevas définissent les dimensions de l’image en pixels. Créateur de formes d’onde et les outils de redimensionnement des images acceptent des dimensions comprises entre 10 et 12 000 pixels. Les illustrations circulaires utilisent un canevas carré de 256 à 12 000 pixels par côté. Le DPI contrôle les métadonnées de résolution d’impression et ne modifie pas les dimensions en pixels.
+
+Les images plus grandes nécessitent davantage de mémoire et de temps de traitement et produisent des fichiers plus volumineux. Un nombre de barres plus élevé produit davantage de barres et peut rendre chacune d’elles plus étroite. La résolution des tranches de dégradé contrôle le nombre d’étapes de couleur discrètes utilisées par les styles de dégradé découpés ; un plus grand nombre de tranches peut produire des transitions plus douces, mais le traitement peut être plus long.
+
+Couleur unie évite le traitement par tranches du dégradé. Pour un premier essai, utilisez une taille d’image modérée et un petit nombre de fichiers d’entrée avant de lancer le rendu d’un lot très important.
+
+## 10. Référence des couleurs et des géométries <!-- anchor: colors-geometry -->
+
+-   **Barres classiques / Rectangle :** barres classiques aux extrémités plates.
+-   **Capsules arrondies :** barres aux extrémités arrondies.
+-   **Pics en forme de sucette :** tige fine avec un embout circulaire au sommet.
+-   **Pics pointus :** barres qui se terminent par des pointes triangulaires.
+-   **Flèche-lance :** tiges avec une extrémité nettement en forme de flèche.
+
+Utilisez **Dégradé vertical** lorsque vous souhaitez que la couleur varie sur la hauteur de chaque barre. Utilisez **Dégradé horizontal** lorsque le dégradé doit aller d’un côté à l’autre de la forme d’onde. **Couleur unie** utilise une seule couleur et évite le traitement par tranches du dégradé. Les points de couleur définissent les étapes du dégradé ; l’aperçu en montre l’ordre.
+
+## 11. Interface en ligne de commande <!-- anchor: command-line -->
+
+Audio-SWARM comprend une interface en ligne de commande qui utilise le même moteur de traitement que l’application de bureau. Elle n’ouvre pas l’interface graphique.
+
+Exécutez les commandes depuis le répertoire du projet Audio-SWARM :
+
+`python3 -m app.cli --help`
+
+Commandes disponibles :
+
+-   `waveform` génère des images de formes d’onde classiques à partir d’un fichier audio ou d’un dossier.
+-   `circular` génère des visualisations circulaires de formes d’onde, de spectre radial ou de formes d’onde minimalistes.
+-   `sinusoidal` génère une onde sinusoïdale linéaire ou circulaire.
+-   `artwork` intègre des illustrations aux pistes audio d’un dossier.
+-   `languages` répertorie les codes de langue disponibles dans l’interface en ligne de commande.
+
+Exemples :
+```
+python3 -m app.cli waveform song.mp3
+python3 -m app.cli waveform song.mp3 --colors "#00FF00,#FFFF00,#FF0000"
+python3 -m app.cli circular song.mp3 --mode spectrum
+python3 -m app.cli sinusoidal song.mp3 --wave-mode circular --cycles 60
+python3 -m app.cli artwork ./Album
+python3 -m app.cli languages
+```
+
+Utilisez `--lang` pour sélectionner la langue des messages de l’interface en ligne de commande et `--quiet` pour supprimer les messages de progression habituels. Pour afficher toutes les options d’une commande, ajoutez `--help`, par exemple :
+
+`python3 -m app.cli sinusoidal --help`
+
+## 12. Dépannage <!-- anchor: troubleshooting -->
+
+-   **Aucun fichier trouvé :** vérifiez que le chemin est correct et qu’il contient un type de fichier pris en charge par l’espace de travail sélectionné.
+-   **Illustration manquante ou association incomplète :** Association des pochettes et Affiche vidéo associent des listes triées séparément selon leur position. Vérifiez les noms de fichiers et le nombre de fichiers dans chaque liste.
+-   **Emplacement de sortie inattendu :** vérifiez le message de fin et le nom du dossier de sortie de l’espace de travail.
+-   **Un fichier a été remplacé :** les noms de sortie peuvent correspondre à ceux d’exécutions précédentes. Sauvegardez les résultats ou déplacez-les avant de relancer le traitement.
+-   **Échec de l’intégration :** consultez le journal de l’application et vérifiez que FFmpeg est installé et peut lire le fichier source. Certains formats audio nécessitent également Mutagen.
+-   **Rendu lent ou forte consommation de mémoire :** réduisez les dimensions en pixels, la taille du lot ou le nombre de barres et de tranches de dégradé.
+-   **Fichier d’aide manquant dans une langue :** Audio-SWARM utilise `help/en.md` si le fichier d’aide de la langue sélectionnée n’est pas disponible.
+
+Si le problème persiste, conservez le texte du journal et indiquez l’espace de travail, le mode, le format du fichier et les réglages sélectionnés lorsque vous signalez le problème.
+
+## 13. Langues et contributions <!-- anchor: languages-contributions -->
+
+Les traductions de l’interface sont stockées sous forme de fichiers JSON dans `languages/`. Les documents d’aide sont des fichiers Markdown dans `help/`, et les documents À propos sont des fichiers Markdown dans `about/`. Les fichiers JSON et Markdown utilisent le code de langue comme nom de fichier, par exemple `en.md` pour l’anglais, `fr.md` pour le français ou `ja.md` pour le japonais.
+
+Pour contribuer à une traduction, vous pouvez le faire directement dans l’interface d’Audio-SWARM, dans Aide / À propos / Traduire → onglet Traduction.
+
+## 14. Outil de traduction d’Audio-SWARM <!-- anchor: translation-tool -->
+
+#### [Envoyer votre traduction sur GitHub](https://github.com/PatLabGit/Audio-SWARM/discussions/1)
+
+L’outil Traduction permet de traduire Audio-SWARM dans une autre langue ou de corriger une traduction existante directement depuis l’application. Il permet également de vérifier immédiatement si le texte traduit d’un élément est trop long. Vous n’avez pas besoin de modifier les fichiers JSON manuellement.
 
 ![L’outil de traduction dans Audio-SWARM](images/english-to-french.jpg "align=center caption=alt")
 
-### Créer une traduction
+### Créer une traduction <!-- anchor: creating-a-translation -->
 
-Cliquez sur **Nouvelle traduction** pour créer un projet. Une boîte de dialogue propose deux langues :
+Cliquez sur **Nouvelle traduction** pour créer un projet de traduction.
 
-![Créer une traduction](images/new-translation.jpg "align=center caption=alt")
+Une boîte de dialogue apparaît avec deux sélecteurs de langue :
 
-- **Traduire depuis :** langue source. L’anglais est recommandé, mais une autre langue déjà traduite dans Audio-SWARM peut être choisie.
-- **Traduire vers :** langue cible. La liste contient 172 langues du dictionnaire.
+![Créer une nouvelle traduction](images/new-translation.jpg "align=center caption=alt")
 
-J’ai utilisé ISO 639-1 (codes de langue à deux lettres) pour la liste. Exception : `tw` n’est pas un code ISO 639-1 officiel ; c’est un code personnalisé pour le chinois traditionnel, plutôt que `zh-TW` ou `zh-Hant`. Par simplicité, j’ai conservé les codes à deux lettres et reporté les codes à trois lettres comme `pcm`.
+-   **Traduire depuis :** la langue d’origine à partir de laquelle vous souhaitez traduire. L’anglais est recommandé, mais vous pouvez sélectionner une autre langue. Cette liste contient uniquement les langues pour lesquelles une traduction existe déjà dans Audio-SWARM.
+-   **Traduire vers :** la langue vers laquelle vous souhaitez traduire. La liste contient 172 langues disponibles dans le dictionnaire de langues. J’ai utilisé ISO 639-1 (codes de langue à deux lettres) pour la liste des langues d’Audio-SWARM. Une exception : `tw` n’est pas un code de langue ISO 639-1 officiel. Je l’ai utilisé comme code personnalisé pour le chinois traditionnel, plutôt que `zh-TW` ou `zh-Hant`. Par souci de simplicité, j’ai conservé le système de codes à deux lettres pour la liste et reporté les codes à trois lettres tels que `pcm`.
 
-Cliquez sur **OK**. Le nouveau fichier est créé à partir d’une copie de la langue source, en conservant le texte, les caractères spéciaux, les emojis, les sauts de ligne et les variables (`{filename}`, `{value}`, etc.). Rien n’est automatiquement supprimé ou remplacé. Le projet est ensuite ajouté à la liste.
+Après avoir sélectionné les deux langues, cliquez sur **Accepter** pour créer la traduction.
 
-### Interface de traduction
+Audio-SWARM crée un nouveau fichier de langue à partir d’une copie de la langue source sélectionnée. La nouvelle traduction contient donc initialement le texte d’origine, y compris les caractères spéciaux, les emojis, les sauts de ligne et les variables telles que `{filename}` ou `{value}`. Rien n’est automatiquement supprimé ou remplacé.
 
-L’éditeur comporte deux colonnes :
+La nouvelle langue est ensuite ajoutée à vos projets de traduction.
 
-- **Langue source (gauche) :** texte original de la langue choisie dans **Translate from**. Il est en lecture seule. Vous pouvez sélectionner du texte et utiliser %% Ctrl %% + %% C %% pour le copier si vous avez effacé quelque chose par erreur dans l’autre colonne ; c’est la seule action disponible ici.
-- **Langue cible (droite) :** texte du fichier cible, à traduire ou corriger.
+### Interface de traduction <!-- anchor: translation-interface -->
 
-Chaque entrée correspond à une entrée source ; les sections sont séparées pour faciliter la navigation. Cliquez sur une entrée pour la modifier. Vous pouvez sélectionner, copier et coller entre les colonnes.
+L’éditeur affiche deux colonnes :
 
-### Important !
+-   **Colonne de gauche --- Source :** affiche le texte d’origine de la langue sélectionnée dans le champ **Traduire depuis**. Cette colonne sert de référence et ne peut pas être modifiée. Vous pouvez sélectionner des mots ou des phrases et utiliser %% Ctrl %% + %% C %% pour copier du texte si vous avez effacé par erreur, dans l’autre colonne, un élément qui n’aurait pas dû être supprimé. C’est toutefois la seule action possible dans cette colonne.
+-   **Colonne de droite --- Traduction :** contient le texte du fichier de langue cible. C’est ici que vous rédigez ou corrigez vos traductions.
 
-- **Conservez les éléments spéciaux (`{variables}`, `\n`, ponctuation et marqueurs de formatage) lorsqu’ils sont requis par le texte d’origine.** Audio-SWARM peut les utiliser.
+Chaque entrée correspond à la même entrée dans la langue source. Les sections sont séparées pour faciliter la navigation.
 
-#### Vous pouvez laisser des entrées non traduites et y revenir plus tard avec **Save**.
+Cliquez sur une entrée de traduction pour la modifier. Vous pouvez sélectionner, copier et coller du texte entre les deux colonnes si nécessaire.
 
-### Projets de traduction
+### Important ! <!-- anchor: important -->
 
-La liste affiche les langues créées ou en cours de traduction.
+-   **Conservez les éléments spéciaux tels que les `{variables}`, `\n`, la ponctuation et les autres marqueurs de formatage lorsqu’ils sont requis par le texte d’origine.** Ces éléments peuvent être utilisés par Audio-SWARM et ne doivent pas être supprimés accidentellement.
+
+#### Vous pouvez laisser des entrées sans traduction et y revenir plus tard en cliquant sur le bouton « Enregistrer la traduction ».
+
+### Projets de traduction <!-- anchor: translation-projects -->
+
+La liste des projets contient les langues que vous avez créées ou sur lesquelles vous travaillez actuellement.
 
 ![Projets de traduction](images/translation-project.jpg "align=center caption=alt")
 
-Sélectionnez un projet pour le modifier et passez d’un projet à l’autre sans en créer un nouveau. Chaque traduction est enregistrée dans son propre fichier.
+Si vous travaillez sur plusieurs traductions, sélectionnez dans la liste des projets la langue que vous souhaitez modifier. Vous pouvez passer d’un projet à l’autre sans créer une nouvelle traduction à chaque fois.
 
-### Les trois boutons du bas
+Vos traductions sont enregistrées dans leurs fichiers de langue respectifs ; chaque projet reste donc indépendant.
 
-**Nouvelle traduction** — crée un projet ; choisissez **Traduire depuis :** et **Traduire vers :**. Le fichier cible est copié depuis la source et enregistré comme projet.
+### Les trois boutons du bas <!-- anchor: the-three-buttons-at-the-bottom -->
 
-**Enregistrer la traduction** — enregistre le travail, même incomplet. Enregistrez régulièrement.
+**Nouvelle traduction**
 
-**Recharger l’interface** — recharge l’interface dans la langue du projet **sélectionné**. Après avoir traduit quelques entrées, enregistrez puis rechargez pour vérifier menus, boutons, onglets et libellés dans l’application. Cette prévisualisation permet de repérer les textes trop longs, peu clairs ou inadaptés.
+Crée un nouveau projet de traduction. Choisissez la langue source dans **Traduire depuis :** et la langue de destination dans **Traduire vers :**. Le fichier de langue de destination est créé à partir du fichier source et enregistré comme projet de traduction.
 
-**Important :** les entrées non traduites peuvent rester dans la langue source, c’est normal. **Ne supprimez aucune entrée avant de l’enregistrer**, sinon certaines parties de l’interface pourraient être vides. Pour revenir à une autre langue, utilisez la sélection/recharge près de « Theme ».
+**Enregistrer la traduction**
 
-### Conseils
+Enregistre votre traduction actuelle dans son fichier de langue. Vous pouvez enregistrer votre travail à tout moment, même si la traduction est incomplète.
 
-- Traduisez à votre rythme et enregistrez souvent.
-- Vérifiez le résultat avec Reload GUI.
-- Préférez des formulations claires, naturelles et concises, notamment pour les boutons, onglets et libellés.
-- Ne modifiez pas les variables, marqueurs de formatage ou caractères spéciaux sans raison.
-- Si le résultat semble étrange, corrigez-le, enregistrez et rechargez.
+Il est recommandé d’enregistrer régulièrement votre travail pendant la traduction.
+
+**Recharger l’interface**
+
+Recharge l’interface Audio-SWARM en utilisant la langue du projet de traduction **actuellement sélectionné**.
+
+Ce bouton est particulièrement utile pendant la traduction, car il permet de voir le résultat dans l’application elle-même, plutôt que de se fier uniquement au texte affiché dans l’éditeur.
+
+Par exemple, vous pouvez :
+
+1.  Traduire plusieurs entrées.
+2.  Cliquer sur **Enregistrer la traduction**.
+3.  Cliquer sur **Recharger l’interface**.
+4.  Audio-SWARM bascule son interface dans la langue que vous traduisez.
+5.  Vérifier les menus, boutons, onglets, libellés et autres éléments de l’interface pour voir le rendu de vos traductions dans leur contexte réel.
+
+Il s’agit d’un aperçu en direct de votre traduction dans Audio-SWARM. Il peut vous aider à repérer les formulations trop longues, peu claires, incorrectes ou inadaptées à l’interface.
+
+**Important :** Recharger l’interface modifie la langue actuellement affichée par Audio-SWARM. Si votre traduction est incomplète, certaines entrées non traduites peuvent encore apparaître dans la langue d’origine. C’est normal et cela vous permet de continuer à utiliser l’application pendant la traduction. **Ne supprimez aucune entrée avant d’avoir cliqué sur « Enregistrer la traduction » !** Si vous le faites, certaines parties de l’interface n’auront plus de texte lorsque vous cliquerez sur « Recharger l’interface » dans la langue que vous traduisez.
+
+Vous pouvez revenir à une autre langue à l’aide du mécanisme de sélection/rechargement de langue situé près de **Thème**.
+
+### Conseils aux traducteurs <!-- anchor: tips-for-translators -->
+
+-   Vous n’avez pas besoin de tout traduire en une seule session.
+-   Enregistrez régulièrement votre travail.
+-   Utilisez Recharger l’interface pour vérifier vos traductions dans leur contexte.
+-   Préférez des formulations claires, naturelles et concises, adaptées aux interfaces logicielles.
+-   Évitez les traductions inutilement longues pour les boutons, les onglets et les libellés.
+-   Ne modifiez pas les variables, les marqueurs de formatage ou les caractères spéciaux, sauf si vous savez qu’ils doivent l’être.
+-   Si une traduction semble étrange dans l’application, revenez à l’éditeur, corrigez-la, enregistrez-la et rechargez l’interface.
 
 ## [Envoyer votre traduction](https://github.com/PatLabGit/Audio-SWARM/discussions/1) <!-- anchor: submit-translation -->
 
-Vous pouvez m’envoyer votre fichier traduit pour contribuer à Audio-SWARM.
+Si vous souhaitez contribuer à Audio-SWARM, vous pouvez m’envoyer votre fichier de langue traduit.
 
-1. **Trouvez le fichier :** dans le dossier d’installation, ouvrez **`languages`** (à côté de `main.py` et du lanceur). Repérez le fichier portant le **code à deux lettres** de votre langue (par exemple `fr`, `de`, `ja`). L’extension `.json` peut être masquée par le système.
-2. Ouvrez la **[discussion GitHub d’Audio-SWARM](https://github.com/PatLabGit/Audio-SWARM/discussions/1)**.
-3. Dans la discussion de soumission, joignez le fichier à votre commentaire.
+1.  **Localisez votre fichier de traduction.** Ouvrez le dossier d’installation d’Audio-SWARM et trouvez le dossier **`languages`** (visible à côté de `main.py` et du lanceur Audio-SWARM). Ouvrez-le et repérez le fichier portant le **code à deux lettres de la langue que vous avez traduite** (par exemple `fr` pour le français, `de` pour l’allemand ou `ja` pour le japonais). Selon les paramètres de votre système d’exploitation, l’extension `.json` peut ne pas être visible.
+2.  Consultez la [**page GitHub Discussions d’Audio-SWARM**](https://github.com/PatLabGit/Audio-SWARM/discussions/1). 
+3.  Ouvrez la discussion consacrée à l’envoi des traductions et joignez votre fichier à votre commentaire.
 
-Aucun changement du code ni pull request n’est nécessaire. Vous pouvez utiliser un compte GitHub pseudonyme. Merci pour toute contribution et pour aider Audio-SWARM à toucher davantage de personnes !
+Vous n’avez pas besoin de modifier le code source ni d’envoyer une pull request.
 
-## Traduire le fichier Help
+Vous pouvez utiliser un compte GitHub sous pseudonyme si vous préférez ne pas révéler votre véritable identité.
 
-**Copiez le fichier anglais depuis `help`**, traduisez le texte et les titres et enregistrez-le avec le code de langue approprié. Conservez les commentaires d’ancrage HTML et les cibles du sommaire pour que les liens fonctionnent. Enregistrez en UTF-8.
+Toutes les contributions sont les bienvenues. Merci de contribuer à rendre Audio-SWARM accessible à davantage de personnes !
 
-Ne traduisez pas les noms de fichiers, exemples de code, identifiants de réglages ou dossiers lorsqu’ils doivent correspondre à l’application. Gardez la traduction alignée sur le master anglais et signalez les passages ambigus ou obsolètes. En l’absence de fichier Help ou About dans une langue, Audio-SWARM utilise le document anglais correspondant.
+Merci de contribuer à rendre Audio-SWARM accessible à davantage de personnes.
+
+## Traduire le fichier Aide <!-- anchor: translate-the-help-file -->
+
+**Copiez le fichier anglais depuis le dossier `help`**, traduisez son texte et ses titres, puis enregistrez-le en utilisant le code de langue approprié. Conservez les commentaires d’ancrage HTML du fichier Aide et les cibles du sommaire afin que les liens des sections continuent de fonctionner. Enregistrez le fichier en UTF-8 !
+
+Ne traduisez pas les noms de fichiers, les exemples de code, les identifiants de réglages ou les noms de dossiers lorsqu’ils doivent correspondre à ceux de l’application. Gardez la traduction alignée sur le document maître anglais et signalez les formulations peu claires ou les comportements qui semblent obsolètes. Si un fichier Aide ou À propos propre à une langue est absent, Audio-SWARM utilise le document anglais correspondant.
