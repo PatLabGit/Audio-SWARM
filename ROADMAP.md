@@ -11,6 +11,8 @@ Features planned for upcoming releases ( [×] = done for the next release ).
     - Windows: `.exe`
     - macOS: `.dmg`
     
+- [ ] **GIMP Plugin:** Integrate Audio-SWARM into GIMP as a plugin, allowing users to generate audio-driven waveform artwork directly within GIMP.
+    
 - [ ] **Complete User Interface Rebuild:** My son told me, "Papa, it looks old." So I showed him a few ideas, and he said, "Yes, one like that!" Well, I guess I know who's in charge now! 😜
 
 - [ ] **Pre-Made Disc Labels:** Add ready-to-use label templates for MiniDisc, CD, Mini CD, DVD, Blu-ray, vinyl records in various sizes and speeds, Flexi Discs, Shellac Records and Acetate Discs.
