@@ -4,14 +4,14 @@ Here’s a look at what I’m building next for Audio-SWARM! Plans shift as thin
 
 ## On Deck
 
-Features planned for upcoming releases ( [×] = done for the next release ).
+Features planned for upcoming releases ( [X] = done for the next release ).
+
+- [X] **GIMP Plugin:** Integrate Audio-SWARM into GIMP as a plugin, allowing users to generate audio-driven waveform artwork directly within GIMP.
 
 - [ ] **Standalone Binaries:** Provide downloadable packages for each operating system:
     - Linux: `.AppImage` and/or `.deb`
     - Windows: `.exe`
     - macOS: `.dmg`
-    
-- [ ] **GIMP Plugin:** Integrate Audio-SWARM into GIMP as a plugin, allowing users to generate audio-driven waveform artwork directly within GIMP.
     
 - [ ] **Complete User Interface Rebuild:** My son told me, "Papa, it looks old." So I showed him a few ideas, and he said, "Yes, one like that!" Well, I guess I know who's in charge now! 😜
 
