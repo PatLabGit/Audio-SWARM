@@ -6,7 +6,7 @@ Here’s a look at what I’m building next for Audio-SWARM! Plans shift as thin
 
 Features planned for upcoming releases ( [X] = done for the next release ).
 
-- [X] **GIMP Plugin:** Integrate Audio-SWARM into GIMP as a plugin, allowing users to generate audio-driven waveform artwork directly within GIMP.
+- [X] **GIMP Plugin:** Integrate Audio-SWARM into GIMP as a plugin. I ported a simplified version of sinusoidal, working well, very promising.
 
 - [ ] **Standalone Binaries:** Provide downloadable packages for each operating system:
     - Linux: `.AppImage` and/or `.deb`
