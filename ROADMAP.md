@@ -4,7 +4,7 @@ Here’s a look at what I’m building next for Audio-SWARM! Plans shift as thin
 
 ## On Deck
 
-Features planned for upcoming releases ( [X] = done for the next release ).
+Features planned for upcoming releases ( [×] = done for the next release ).
 
 - [X] **GIMP Plugin:** Integrate Audio-SWARM into GIMP as a plugin. I ported a simplified version of sinusoidal, working well, very promising.
 
